@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Concrete Youth Calendar - read-only compatibility test</title>
+<script src="https://officeapis.public.onecdn.static.microsoft/1/office.js"></script>
+<style>
+:root{color-scheme:light dark;font:15px/1.5 system-ui,-apple-system,sans-serif}body{margin:0;padding:18px;max-width:650px}h1{font-size:21px;line-height:1.2}h2{font-size:16px}p{margin:.7em 0}button{font:inherit;border:1px solid #777;border-radius:7px;padding:10px 12px;cursor:pointer;background:#202b3a;color:white}button:disabled{opacity:.5;cursor:default}li{margin:.35em 0}#status{border:1px solid #888;border-radius:7px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}.pass{color:#178045}.fail{color:#b74728}small{opacity:.8}code{overflow-wrap:anywhere}section{margin:1.2em 0}
+</style>
+</head>
+<body>
+<h1>Concrete Youth Calendar</h1>
+<small>Step 200A &middot; Read-only compatibility test</small>
+<p>Checks only an explicitly labelled synthetic, unsaved appointment. No calendar changes, invitations, work-system requests or appointment-content logging.</p>
+<section id="setup">
+<h2>Install the test add-in</h2>
+<p>Open this hosted HTTPS page in Safari to download its XML manifest. The original compatibility add-in is not replaced.</p>
+<button id="download" type="button">Download test manifest</button>
+<p id="setupStatus" role="status"></p>
+</section>
+<section id="probe" hidden>
+<h2>Test the current draft</h2>
+<p>Use the Google-backed Concrete Youth calendar. Enter the exact synthetic fields:</p>
+<ul><li>Subject: <code>CY NATIVE READ TEST 200A</code></li><li>21 December 2026, 16:10–16:20 GMT</li><li>Location: <code>CY TEST LOCATION</code></li><li>Body: <code>CY NATIVE READ TEST 200A BODY</code></li></ul>
+<p>Do not add attendees or save the appointment.</p>
+<button id="run" type="button" disabled>Check draft fields</button>
+</section>
+<p id="status" role="status" aria-live="polite">Waiting for Office.js initialisation. A normal browser does not provide an Outlook appointment context.</p>
+<script>
+'use strict';
+const FIXTURE=Object.freeze({subject:'CY NATIVE READ TEST 200A',start:'2026-12-21T16:10:00.000Z',end:'2026-12-21T16:20:00.000Z',location:'CY TEST LOCATION',body:'CY NATIVE READ TEST 200A BODY'});
+const $=id=>document.getElementById(id);
+const xmlEscape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+function manifestFor(address){
+  const u=new URL(address);
+  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw new Error('Use the published HTTPS page without parameters.');
+  const page=xmlEscape(u.href);
+  const icon='https://officedev.github.io/Office-Add-in-samples/Samples/outlook-check-item-categories/assets/icon-';
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xsi:type="MailApp">
+  <Id>db597579-1905-4c4c-9b14-a80482bdb67e</Id>
+  <Version>1.0.0.0</Version><ProviderName>Concrete Youth</ProviderName><DefaultLocale>en-GB</DefaultLocale>
+  <DisplayName DefaultValue="CY Calendar Read Test"/><Description DefaultValue="Read-only synthetic appointment compatibility test."/>
+  <IconUrl DefaultValue="${icon}64.png"/><SupportUrl DefaultValue="https://www.concreteyouth.co.uk"/>
+  <Hosts><Host Name="Mailbox"/></Hosts>
+  <Requirements><Sets><Set Name="Mailbox" MinVersion="1.1"/></Sets></Requirements>
+  <FormSettings>
+    <Form xsi:type="ItemEdit"><DesktopSettings><SourceLocation DefaultValue="${page}"/></DesktopSettings></Form>
+  </FormSettings>
+  <Permissions>ReadItem</Permissions>
+  <Rule xsi:type="ItemIs" ItemType="Appointment" FormType="Edit"/>
+  <DisableEntityHighlighting>false</DisableEntityHighlighting>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Requirements><bt:Sets DefaultMinVersion="1.3"><bt:Set Name="Mailbox"/></bt:Sets></Requirements>
+    <Hosts><Host xsi:type="MailHost"><DesktopFormFactor>
+      <FunctionFile resid="CY.Taskpane"/>
+      <ExtensionPoint xsi:type="AppointmentOrganizerCommandSurface"><OfficeTab id="TabDefault"><Group id="CY.Read.Group">
+        <Label resid="CY.Group.Label"/>
+        <Control xsi:type="Button" id="CY.Read.Check"><Label resid="CY.Button.Label"/>
+          <Supertip><Title resid="CY.Button.Label"/><Description resid="CY.Button.Description"/></Supertip>
+          <Icon><bt:Image size="16" resid="CY.Icon16"/><bt:Image size="32" resid="CY.Icon32"/><bt:Image size="80" resid="CY.Icon80"/></Icon>
+          <Action xsi:type="ShowTaskpane"><SourceLocation resid="CY.Taskpane"/></Action>
+        </Control>
+      </Group></OfficeTab></ExtensionPoint>
+    </DesktopFormFactor></Host></Hosts>
+    <Resources>
+      <bt:Images><bt:Image id="CY.Icon16" DefaultValue="${icon}16.png"/><bt:Image id="CY.Icon32" DefaultValue="${icon}32.png"/><bt:Image id="CY.Icon80" DefaultValue="${icon}80.png"/></bt:Images>
+      <bt:Urls><bt:Url id="CY.Taskpane" DefaultValue="${page}"/></bt:Urls>
+      <bt:ShortStrings><bt:String id="CY.Group.Label" DefaultValue="Concrete Youth"/><bt:String id="CY.Button.Label" DefaultValue="CY Calendar Read Test"/></bt:ShortStrings>
+      <bt:LongStrings><bt:String id="CY.Button.Description" DefaultValue="Check synthetic appointment fields without changing them."/></bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>`;
+}
+function getField(field,args=[]){
+  return new Promise(resolve=>{
+    let settled=false;
+    const finish=result=>{if(!settled){settled=true;clearTimeout(timer);resolve(result);}};
+    const timer=setTimeout(()=>finish({ok:false,reason:'TIMEOUT'}),8000);
+    if(!field||typeof field.getAsync!=='function'){finish({ok:false,reason:'METHOD_UNAVAILABLE'});return;}
+    try{field.getAsync(...args,r=>{
+      if(r&&r.status===Office.AsyncResultStatus.Succeeded)finish({ok:true,value:r.value});
+      else finish({ok:false,reason:'API_READ_FAILED'});
+    });}catch{finish({ok:false,reason:'API_READ_EXCEPTION'});}
+  });
+}
+function equalTime(value,expected){return value instanceof Date&&Number.isFinite(value.getTime())&&value.toISOString()===expected;}
+async function checkDraft(item){
+  if(!item||item.itemType!==Office.MailboxEnums.ItemType.Appointment)return {status:'NOT_APPOINTMENT',checks:[]};
+  const subject=await getField(item.subject);
+  if(!subject.ok)return {status:'SUBJECT_READ_UNAVAILABLE',checks:[['Subject',subject.reason]]};
+  if(subject.value!==FIXTURE.subject)return {status:'SYNTHETIC_SUBJECT_REQUIRED',checks:[['Subject','MISMATCH']]};
+  const checks=[['Subject','PASS']];
+  for(const [label,field,args,match] of [
+    ['Start',item.start,[],v=>equalTime(v,FIXTURE.start)],
+    ['End',item.end,[],v=>equalTime(v,FIXTURE.end)],
+    ['Location',item.location,[],v=>v===FIXTURE.location],
+    ['Body',item.body,[Office.CoercionType.Text],v=>typeof v==='string'&&v.replace(/\r\n/g,'\n').trim()===FIXTURE.body]
+  ]){
+    const r=await getField(field,args);
+    checks.push([label,r.ok?(match(r.value)?'PASS':'MISMATCH'):r.reason]);
+  }
+  const again=await getField(item.subject);
+  checks.push(['Subject recheck',again.ok?(again.value===FIXTURE.subject?'PASS':'MISMATCH'):again.reason]);
+  return {status:checks.every(c=>c[1]==='PASS')?'READ_TEST_PASSED':'READ_TEST_REVIEW',checks};
+}
+$('download').addEventListener('click',()=>{
+  try{
+    const url=new URL(location.href);url.search='';url.hash='';
+    const data=manifestFor(url.href);
+    const object=URL.createObjectURL(new Blob([data],{type:'application/xml'}));
+    const a=document.createElement('a');a.href=object;a.download='CY Calendar Read Test - Step 200A.xml';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(object),10000);
+    $('setupStatus').textContent='Manifest generated for this HTTPS page.';
+  }catch{$('setupStatus').textContent='Open the published HTTPS page before downloading the manifest.';}
+});
+let ready=false;
+$('run').addEventListener('click',async()=>{
+  if(!ready)return;$('run').disabled=true;$('status').className='';$('status').textContent='Checking synthetic draft...';
+  try{
+    const r=await checkDraft(Office.context.mailbox.item);
+    $('status').textContent=[r.status,...r.checks.map(([k,v])=>k+': '+v),'No changes made by this test.'].join('\n');
+    $('status').className=r.status==='READ_TEST_PASSED'?'pass':'fail';
+  }catch{$('status').textContent='READ_TEST_REVIEW: runtime error. No changes made by this test.';$('status').className='fail';}
+  finally{$('run').disabled=false;}
+});
+function setOfficeContext(info){
+  if(info?.host!==Office.HostType.Outlook){$('status').textContent='Browser setup mode. Download the manifest to test in Outlook.';return;}
+  $('setup').hidden=true;$('probe').hidden=false;
+  try{ready=Office.context.requirements.isSetSupported('Mailbox','1.3')&&!!Office.context.mailbox.item;}catch{ready=false;}
+  $('run').disabled=!ready;$('status').textContent=ready?'Outlook connected. Click Check draft fields.':'Outlook context or Mailbox 1.3 not available.';
+}
+if(typeof Office!=='undefined'&&typeof Office.onReady==='function'){
+  Office.onReady(setOfficeContext);
+}else{$('status').textContent='Office.js did not load. Browser setup is still available.';}
+</script>
+</body>
+</html>
