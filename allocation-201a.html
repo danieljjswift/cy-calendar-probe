@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Concrete Youth Calendar | Allocation pilot 201A</title>
+<script src="https://officeapis.public.onecdn.static.microsoft/1/office.js"></script>
+<style>
+:root{color-scheme:light dark;font:14px/1.45 system-ui,-apple-system,sans-serif;--ink:#172e43;--line:#9a9ea3;--success:#087b47;--review:#aa4425}*{box-sizing:border-box}body{margin:0;padding:16px;max-width:640px}h1{font-size:20px;line-height:1.2;margin:0 0 6px}h2{font-size:15px;line-height:1.3;margin:0 0 10px}p{margin:8px 0}small,.muted{font-size:12px;opacity:.85}.eyebrow{text-transform:uppercase;letter-spacing:.08em;font-size:10px;font-weight:700}section,fieldset{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:8px;min-width:0}legend{font-weight:600;padding:0 4px}label.choice{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #9995}.choice:last-child{border:0}input[type=checkbox]{flex:none;width:17px;height:17px;margin:2px 0 0;accent-color:#146e67}input[type=email]{display:block;font:inherit;width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;margin:6px 0 12px}button{font:600 14px/1.35 system-ui,-apple-system,sans-serif;color:#fff;background:var(--ink);border:1px solid transparent;border-radius:7px;padding:11px;width:100%;cursor:pointer;margin:7px 0}button:disabled{opacity:.45;cursor:default}button.secondary{background:transparent;color:inherit;border-color:var(--line)}input:focus-visible,button:focus-visible{outline:3px solid #2586df;outline-offset:3px}code{overflow-wrap:anywhere;white-space:pre-wrap}#command{display:block;background:#8881;border:1px solid #8885;padding:10px;border-radius:5px;margin:8px 0}#status{padding:12px;border:1px solid var(--line);border-radius:7px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.pass{color:var(--success)}.review{color:var(--review)}[hidden]{display:none!important}@media(prefers-color-scheme:dark){:root{--success:#7fe2ae;--review:#ffb08f;--ink:#254761}}
+</style>
+</head>
+<body>
+<header><div class="eyebrow">Concrete Youth | Diary tools</div><h1>Allocate to Teamup</h1><small>Step 201A &middot; Controlled native allocation pilot</small></header>
+<section id="setup"><h2>Allocation pilot hosted</h2><p>Open the CY Allocate Pilot add-in from a new Outlook appointment. This page is not connected to the diary when opened in a browser.</p><p>Install the separate 201A manifest. Keep previous test pages unchanged.</p></section>
+<div id="workspace" hidden>
+<p>Select the destinations for the test appointment. Dan remains included. Saving and publication are separate from this add-in.</p>
+<fieldset><legend>Allocate to</legend>
+<label class="choice"><input type="checkbox" checked disabled><span><strong>Dan</strong><br><small>Required in this release</small></span></label>
+<label class="choice"><input type="checkbox" id="ee"><span>Education &amp; Engagement Department</span></label>
+<label class="choice"><input type="checkbox" id="mb"><span>Marketing &amp; Bookings Department</span></label>
+</fieldset>
+<small>Proposed first line</small><code id="command">CY ALLOCATE: Dan</code>
+<section><h2>Review the pilot draft</h2><p>Only the exact unsaved synthetic test is enabled:</p><p><strong>CY NATIVE ALLOCATION PILOT 201A - No attendance required</strong><br>21 December 2026, 16:40&ndash;16:50 GMT<br>Location: CY TEST LOCATION<br>Notes: <strong>CY NATIVE ALLOCATION PILOT 201A BODY</strong></p><p>Make the notes bold. No attendees, recurrence, all-day, private marking or meeting link.</p><label for="account">Work calendar email (local comparison only)</label><input type="email" id="account" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Work Google account"><button id="check" disabled>Review allocation</button></section>
+<section id="review" hidden><h2>Confirm allocation</h2><p id="capability" class="muted"></p><p id="reviewDestinations"></p><label class="choice"><input type="checkbox" id="confirm"><span>I confirm this is the new, unsaved synthetic appointment on the Concrete Youth Google calendar, with no attendees, recurrence, all-day setting, private marking or meeting link. I have checked the destinations above.</span></label><button id="apply" disabled>Apply allocation to draft</button><small>One draft write only. Do not save until instructed.</small></section>
+<button id="verify" class="secondary" hidden disabled>Verify existing draft (read only)</button>
+<p class="muted">This pilot does not check availability, invite anyone, call Teamup, publish notes, alter existing appointments or save the draft. No appointment data is sent to a work-system endpoint by this page.</p>
+</div>
+<p id="status" role="status" aria-live="polite">Waiting for Office.js...</p>
+<script>
+'use strict';
+const F=Object.freeze({subject:'CY NATIVE ALLOCATION PILOT 201A - No attendance required',start:'2026-12-21T16:40:00.000Z',end:'2026-12-21T16:50:00.000Z',location:'CY TEST LOCATION',note:'CY NATIVE ALLOCATION PILOT 201A BODY'});
+const $=id=>document.getElementById(id);
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const validCommands=['CY ALLOCATE: Dan','CY ALLOCATE: Dan; EE','CY ALLOCATE: Dan; MB','CY ALLOCATE: Dan; EE; MB'];
+function selection(){return {command:'CY ALLOCATE: Dan'+($('ee').checked?'; EE':'')+($('mb').checked?'; MB':''),names:['Dan',...($('ee').checked?['Education & Engagement Department']:[]),...($('mb').checked?['Marketing & Bookings Department']:[])]};}
+function report(message,kind=''){ $('status').textContent=message;$('status').className=kind; }
+function need(ok,code){if(!ok)throw new Error(code);}
+function reason(e){const s=String(e?.message||'');return /^[A-Z_]{3,100}$/.test(s)?s:'UNEXPECTED_RUNTIME_ERROR';}
+function currentItem(){return Office.context?.mailbox?.item;}
+function account(){return $('account').value.trim().toLowerCase();}
+function correctAccount(){const a=account();return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)&&String(Office.context?.mailbox?.userProfile?.emailAddress||'').trim().toLowerCase()===a;}
+function officeCall(object,method,args=[]){return new Promise(resolve=>{let settled=false;const finish=v=>{if(!settled){settled=true;clearTimeout(timer);resolve(v);}};const timer=setTimeout(()=>finish({ok:false,reason:'TIMEOUT'}),8000);if(!object||typeof object[method]!=='function'){finish({ok:false,reason:'METHOD_UNAVAILABLE'});return;}try{object[method](...args,r=>finish(r?.status===Office.AsyncResultStatus.Succeeded?{ok:true,value:r.value}:{ok:false,reason:r?.error?.name==='ItemNotSaved'?'ITEM_NOT_SAVED':'API_FAILED'}));}catch{finish({ok:false,reason:'API_EXCEPTION'});}});}
+async function required(object,method,args,label){const r=await officeCall(object,method,args);need(r.ok,label+'_'+r.reason);return r.value;}
+const exactDate=(v,expected)=>v instanceof Date&&Number.isFinite(v.getTime())&&v.toISOString()===expected;
+const tidy=v=>typeof v==='string'?v.replace(/\r\n?|\u2028|\u2029/g,'\n').replace(/\u00a0/g,' '):null;
+const lines=v=>{const s=tidy(v);need(s!==null&&s.length<=100000,'BODY_VALUE_UNSUPPORTED');return s.split('\n').map(x=>x.trim()).filter(Boolean);};
+const blocks=new Set(['ADDRESS','ARTICLE','ASIDE','DIV','DL','DT','DD','FIELDSET','FIGCAPTION','FIGURE','FOOTER','H1','H2','H3','H4','H5','H6','HR','LI','MAIN','NAV','OL','P','PRE','SECTION','TABLE','TBODY','TD','TH','TR','UL']);
+function inspectHtml(html){
+ need(typeof html==='string'&&html.length<=100000,'HTML_VALUE_UNSUPPORTED');
+ const t=document.createElement('template');t.innerHTML=html;const chars=[];let unsupported=false;
+ function boundary(){if(chars.length&&chars[chars.length-1].c!=='\n')chars.push({c:'\n',bold:false});}
+ function walk(n,bold){
+  if(n.nodeType===Node.TEXT_NODE){for(const c of n.nodeValue||'')chars.push({c,bold});return;}
+  if(n.nodeType===Node.DOCUMENT_FRAGMENT_NODE){for(const ch of n.childNodes)walk(ch,bold);return;}
+  if(n.nodeType!==Node.ELEMENT_NODE)return;
+  const tag=n.tagName;
+  if(['HEAD','TITLE','META','LINK','STYLE'].includes(tag))return;
+  if(['SCRIPT','TEMPLATE','IMG','IFRAME','OBJECT','EMBED','SVG','VIDEO','AUDIO','INPUT','BUTTON','FORM','BLOCKQUOTE','A'].includes(tag)||n.hidden||n.style?.display==='none'||n.style?.visibility==='hidden'||n.getAttribute('aria-hidden')==='true'){unsupported=true;return;}
+  const w=n.style?.fontWeight?.trim().toLowerCase();
+  if(w==='normal'||w==='400'||w==='lighter')bold=false;else if(w==='bold'||w==='bolder'||(w&&Number.isFinite(Number(w))&&Number(w)>=600)||tag==='B'||tag==='STRONG')bold=true;
+  if(tag==='BR'){boundary();return;}
+  const block=blocks.has(tag);if(block)boundary();for(const ch of n.childNodes)walk(ch,bold);if(block)boundary();
+ }
+ walk(t.content,false);need(!unsupported,'UNSUPPORTED_RICH_CONTENT');
+ const text=chars.map(x=>x.c).join(''),at=text.indexOf(F.note);
+ const bold=at>=0&&text.lastIndexOf(F.note)===at&&chars.slice(at,at+F.note.length).every(x=>x.bold||/\s/.test(x.c));
+ return {lines:lines(text),bold};
+}
+function bodyShape(html,text){const r=inspectHtml(html);need(r.bold,'ORIGINAL_BOLD_NOTE_NOT_VERIFIED');const p=lines(text);let command=null;if(same(r.lines,[F.note])){need(same(p,[F.note]),'ORIGINAL_NOTE_TEXT_DIFFERS');return {command,representation:'EXACT_NOTE'};}need(r.lines.length===2&&validCommands.includes(r.lines[0])&&r.lines[1]===F.note,'COMMAND_OR_NOTE_HTML_DIFFERS');command=r.lines[0];if(same(p,[command,F.note]))return {command,representation:'EXACT_TWO_LINES'};if(same(p,[command+F.note])||same(p,[command+' '+F.note]))return {command,representation:'KNOWN_PLAIN_TEXT_LINE_VARIANCE'};throw new Error('UNEXPECTED_PLAIN_TEXT_READBACK');}
+async function inspect(item){
+ need(item&&item===currentItem()&&item.itemType===Office.MailboxEnums.ItemType.Appointment,'APPOINTMENT_CONTEXT_REQUIRED');need(correctAccount(),'WORK_ACCOUNT_NOT_MATCHED');
+ const subject=await required(item.subject,'getAsync',[],'SUBJECT');need(subject===F.subject,'EXACT_PILOT_SUBJECT_REQUIRED');
+ const start=await required(item.start,'getAsync',[],'START'),end=await required(item.end,'getAsync',[],'END'),loc=await required(item.location,'getAsync',[],'LOCATION');need(exactDate(start,F.start)&&exactDate(end,F.end)&&loc===F.location,'EXACT_PILOT_FIELDS_REQUIRED');
+ const req=await required(item.requiredAttendees,'getAsync',[],'REQUIRED_ATTENDEES'),opt=await required(item.optionalAttendees,'getAsync',[],'OPTIONAL_ATTENDEES');need(Array.isArray(req)&&!req.length&&Array.isArray(opt)&&!opt.length,'NO_ATTENDEES_REQUIRED');
+ const caps={recurrence:'OWNER_CONFIRMATION',sensitivity:'OWNER_CONFIRMATION',unsaved:'OWNER_CONFIRMATION'};
+ if(item.seriesId)throw new Error('RECURRING_INSTANCE_REFUSED');
+ if(item.recurrence&&typeof item.recurrence.getAsync==='function'){const rec=await required(item.recurrence,'getAsync',[],'RECURRENCE');need(rec==null,'RECURRING_APPOINTMENT_REFUSED');caps.recurrence='API_VERIFIED';}
+ if(item.sensitivity&&typeof item.sensitivity.getAsync==='function'){const sens=await required(item.sensitivity,'getAsync',[],'SENSITIVITY');need(String(sens).toLowerCase()==='normal','PROTECTED_APPOINTMENT_REFUSED');caps.sensitivity='API_VERIFIED';}
+ // A missing or unsupported ID reader is not proof of an unsaved item. Only this exact synthetic pilot can proceed on explicit owner confirmation.
+ if(typeof item.getItemIdAsync==='function'){const id=await officeCall(item,'getItemIdAsync');if(id.ok){need(typeof id.value==='string'&&!id.value,'SAVED_ITEM_OR_UNKNOWN_ID_REFUSED');}else if(id.reason==='ITEM_NOT_SAVED')caps.unsaved='API_VERIFIED';}
+ const type=await required(item.body,'getTypeAsync',[],'BODY_TYPE');need(type===Office.CoercionType.Html,'HTML_BODY_REQUIRED');
+ const text=await required(item.body,'getAsync',[Office.CoercionType.Text],'BODY_TEXT'),html=await required(item.body,'getAsync',[Office.CoercionType.Html],'BODY_HTML');const shape=bodyShape(html,text);
+ need(item===currentItem()&&correctAccount()&&await required(item.subject,'getAsync',[],'SUBJECT_RECHECK')===F.subject,'DRAFT_CONTEXT_CHANGED');
+ return {account:account(),subject,start:start.toISOString(),end:end.toISOString(),loc,caps,type,html,text,shape};
+}
+let ready=false,busy=false,attempted=false,reviewed=null,reviewItem=null,requested=null;
+function controls(){const lock=busy||attempted;$('check').disabled=!ready||lock;$('ee').disabled=lock;$('mb').disabled=lock;$('account').disabled=lock;$('confirm').disabled=lock;$('apply').disabled=!ready||lock||!reviewed||!$('confirm').checked;$('verify').hidden=!attempted;$('verify').disabled=!ready||busy||!requested;}
+function clearReview(){$('review').hidden=true;$('confirm').checked=false;reviewed=null;reviewItem=null;}
+function changed(){clearReview();$('command').textContent=selection().command;if(ready&&!attempted)report('Selection changed. Review the current draft.');controls();}
+for(const id of ['ee','mb','account'])$(id).addEventListener(id==='account'?'input':'change',changed);
+$('confirm').addEventListener('change',controls);
+$('check').addEventListener('click',async()=>{if(!ready||busy||attempted)return;busy=true;clearReview();controls();report('Checking the current pilot draft...');try{const item=currentItem(),s=await inspect(item);if(s.shape.command){report('EXISTING_COMMAND_DETECTED\n'+s.shape.command+'\nOriginal bold note verified. No write attempted. Do not insert a second instruction.','review');return;}reviewed={s,selection:selection()};reviewItem=item;$('reviewDestinations').textContent='Selected: '+reviewed.selection.names.join(' + ');const c=s.caps;$('capability').textContent='Recurrence: '+(c.recurrence==='API_VERIFIED'?'checked':'confirm visually')+'; privacy marking: '+(c.sensitivity==='API_VERIFIED'?'checked':'confirm visually')+'; unsaved status: '+(c.unsaved==='API_VERIFIED'?'checked':'confirm visually')+'. All-day and meeting links require your visual confirmation.';$('review').hidden=false;report('ALLOCATION_REVIEW_READY\nExact synthetic subject, times, location, no attendees and bold note verified. No write made.','pass');}catch(e){report('DRAFT_REVIEW_REQUIRED\n'+reason(e)+'\nNo write made.','review');}finally{busy=false;controls();}});
+async function verifyAfter(item,expected,ack){const post=await inspect(item);need(post.shape.command===expected,'SELECTED_COMMAND_NOT_VERIFIED');if(!ack){report('DRAFT_CHANGED_ACKNOWLEDGEMENT_UNCERTAIN\nHTML and original bold note verified, but the write acknowledgement was unavailable. Do not save or retry. Send the result.','review');return;}
+ report('DRAFT_ALLOCATION_VERIFIED\n'+expected+'\nHTML first line: PASS\nOriginal bold note: PASS\nSubject, time, location and no attendees: PASS\nPlain text: '+(post.shape.representation==='EXACT_TWO_LINES'?'exact lines':'known Outlook line-break variance; HTML verified')+'\nNo save or send requested. Do not save yet.','pass');}
+$('apply').addEventListener('click',async()=>{if(!ready||busy||attempted||!reviewed||!$('confirm').checked)return;busy=true;controls();report('Rechecking the reviewed draft before the single write...');try{const item=reviewItem,prior=reviewed,fresh=await inspect(item);need(same(fresh,prior.s)&&same(selection(),prior.selection)&&item===currentItem()&&correctAccount(),'DRAFT_OR_SELECTION_CHANGED');need(!fresh.shape.command,'EXISTING_COMMAND_REFUSED');need(typeof item.body.prependAsync==='function','PREPEND_UNAVAILABLE');requested={item,command:prior.selection.command,ack:false};attempted=true;controls();const response=await officeCall(item.body,'prependAsync',['<div>'+requested.command+'</div>',{coercionType:Office.CoercionType.Html}]);requested.ack=response.ok;await verifyAfter(item,requested.command,response.ok);}catch(e){report((attempted?'DRAFT_WRITE_REVIEW - DO NOT RETRY':'DRAFT_REVIEW_REQUIRED')+'\n'+reason(e)+'\n'+(attempted?'Draft may have changed. Do not save. Use read-only verification or send a screenshot.':'No write attempted. Review again.'),'review');}finally{clearReview();busy=false;controls();}});
+$('verify').addEventListener('click',async()=>{if(!ready||busy||!attempted||!requested)return;busy=true;controls();try{await verifyAfter(requested.item,requested.command,requested.ack);}catch(e){report('READ_ONLY_REVIEW_REQUIRED\n'+reason(e)+'\nNo write attempted. Do not save or retry.','review');}finally{busy=false;controls();}});
+function init(info){if(info?.host!==Office.HostType.Outlook){report('Browser setup mode. Step 201A is ready for installation.');return;}$('setup').hidden=true;$('workspace').hidden=false;try{ready=Office.context.requirements.isSetSupported('Mailbox','1.3')&&!!currentItem();}catch{ready=false;}controls();report(ready?'Outlook connected. Choose allocation destinations and review the exact pilot draft.':'Outlook compose context or Mailbox 1.3 unavailable.');}
+if(typeof Office!=='undefined'&&typeof Office.onReady==='function')Office.onReady(init);else report('Office.js unavailable. No appointment access.','review');
+</script></body></html>
