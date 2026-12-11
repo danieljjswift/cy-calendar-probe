@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Concrete Youth | Check meeting</title><script src="https://officeapis.public.onecdn.static.microsoft/1/office.js"></script>
+<style>
+:root{color-scheme:light dark;font:14px/1.5 system-ui,-apple-system,sans-serif;--line:#9998;--muted:#777;--accent:#146e67}*{box-sizing:border-box}body{margin:0;padding:16px;max-width:640px}h1{font-size:21px;line-height:1.2;margin:3px 0 6px}h2{font-size:15px;margin:0 0 8px}p{margin:8px 0}small,.muted{font-size:12px;opacity:.85}.eyebrow{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}section,fieldset{border:1px solid var(--line);border-radius:8px;padding:12px;margin:14px 0;min-width:0}legend{font-weight:600}.choice{display:flex;gap:9px;align-items:flex-start;padding:7px 0}input[type=checkbox]{width:17px;height:17px;flex:none;margin:3px 0 0;accent-color:var(--accent)}button{font:600 14px/1.35 system-ui,sans-serif;width:100%;padding:11px;border:1px solid var(--line);border-radius:7px;cursor:pointer;margin:6px 0;background:transparent;color:inherit}button.primary{background:#172e43;color:#fff}button:disabled{opacity:.45;cursor:default}input[type=url]{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;font:inherit;margin:8px 0}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #2586df;outline-offset:3px}#status{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);padding:10px;border-radius:6px}#slot{font-weight:600;white-space:pre-wrap}summary{cursor:pointer}[hidden]{display:none!important}
+</style></head><body>
+<header><div class="eyebrow">Concrete Youth | Diary tools</div><h1>Check meeting</h1><small>Step 204A &middot; Meeting and invitation availability</small></header>
+<p id="status" role="status" aria-live="polite">Connecting to Outlook...</p>
+<section id="workspace" hidden>
+<h2 id="context">Meeting context</h2><p id="contextNote" class="muted"></p>
+<fieldset><legend>Whose availability?</legend><label class="choice"><input type="checkbox" checked disabled>Dan (always included)</label><label class="choice"><input type="checkbox" id="annabelle">Annabelle</label><label class="choice"><input type="checkbox" id="nicola">Nicola</label><label class="choice"><input type="checkbox" id="emma">Emma</label></fieldset>
+<p class="muted">Selection is for diary checks only. It does not invite anyone or allocate the meeting to Teamup.</p>
+<label class="choice"><input type="checkbox" id="scope"><span>I confirm this is a non-confidential Concrete Youth work meeting, in a single timed slot. Its time and the selected colleagues may be passed to my private Calendar Assistant.</span></label>
+<button id="check" class="primary" disabled>Check this meeting's availability</button>
+<p id="slot" aria-live="polite"></p>
+<p class="muted">Existing meetings or tentative copies may appear as conflicts with themselves. Never treat this check as permission to accept, decline, send, reschedule or book a meeting. Recurring and unsupported items need manual review. Private diary, working hours and travel still need separate checks.</p>
+<button id="open" disabled>Open Calendar Assistant manually</button>
+<p class="muted">Only the selected time slot and colleague flags are passed during a prefilled check. The temporary URL fragment may appear in browser history. No subject, body, location, meeting link, external attendee or appointment ID is transferred. No Outlook, Google or Teamup item is changed.</p>
+<details id="settings"><summary>Private workspace link</summary><label for="url">Owner-only Apps Script web app URL</label><input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec"><button id="save">Remember link on this device</button><button id="forget">Forget saved link</button><small>Use the existing Calendar Assistant link. Never enter passwords, tokens or other credentials.</small></details>
+</section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const STORAGE_KEY='cy.calendarAssistant.ownerOnlyUrl.v1';
+// These are local account checks only, not an authentication boundary. The web app remains owner-only.
+const WORK_HASHES=new Set(['a1007dc0a4e17e41dd2f4b3406987bddebaa6d3dca4e786dc28bb4d33468cd79','b527c64c05662aaf446309f5ee14752d874e8ccb7cf30488b05a8fbf30a814b2']);
+const PEOPLE=['annabelle','nicola','emma'];
+let context=null,base='',busy=false;
+function need(ok,code){if(!ok)throw new Error(code);}
+function status(s){$('status').textContent=s;}
+function itemNow(){return Office.context?.mailbox?.item;}
+function account(){return String(Office.context?.mailbox?.userProfile?.emailAddress||'').trim().toLowerCase();}
+async function allowedAccount(value){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));return WORK_HASHES.has(Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join(''));}catch{return false;}}
+function validUrl(value){const s=String(value||'').trim();return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(s)?s:'';}
+function browserSupported(){try{return typeof Office.context.ui?.openBrowserWindow==='function'&&Office.context.requirements.isSetSupported('OpenBrowserWindowApi','1.1');}catch{return false;}}
+function classify(item){if(!item)return 'UNSUPPORTED';const types=Office.MailboxEnums.ItemType;if(item.itemType===types.Appointment)return 'APPOINTMENT';if(item.itemType!==types.Message)return 'UNSUPPORTED';const cls=String(item.itemClass||'');if(cls==='IPM.Schedule.Meeting.Request')return 'REQUEST';if(/^IPM\.Schedule\.Meeting\./i.test(cls))return 'RESPONSE';return 'EMAIL';}
+function autoType(type){return type==='APPOINTMENT'||type==='REQUEST';}
+function sameContext(){try{return !!context&&itemNow()===context.item&&account()===context.account&&classify(itemNow())===context.type;}catch{return false;}}
+function mask(){return PEOPLE.reduce((m,k,i)=>m+($(k).checked?1<<i:0),0);}
+function controls(){const active=sameContext()&&!busy;for(const k of [...PEOPLE,'scope','url','save','forget'])$(k).disabled=!active;$('open').disabled=!active||!validUrl(base)||!browserSupported();$('check').disabled=!active||!autoType(context?.type)||!$('scope').checked||!validUrl(base)||!browserSupported();}
+function getAsync(obj){return new Promise((resolve,reject)=>{let done=false;const finish=(ok,value)=>{if(done)return;done=true;clearTimeout(timer);ok?resolve(value):reject(new Error('OUTLOOK_READ_FAILED'));};const timer=setTimeout(()=>finish(false),8000);try{obj.getAsync(r=>finish(r?.status===Office.AsyncResultStatus.Succeeded,r?.value));}catch{finish(false);}});}
+async function readProp(item,key){const v=item[key];return v&&typeof v.getAsync==='function'?getAsync(v):v;}
+function epoch(v){need(Object.prototype.toString.call(v)==='[object Date]'&&Number.isSafeInteger(+v),'TIME_UNAVAILABLE');return +v;}
+async function snapshot(item,type){
+ need(autoType(type),'MANUAL_ONLY');
+ const [s,e,rec,sens,allDay]=await Promise.all(['start','end','recurrence','sensitivity','isAllDayEvent'].map(key=>readProp(item,key)));
+ // Unknown recurrence is never silently treated as a single meeting. Message-read sensitivity
+ // is not always available; only explicit owner confirmation can cover the absent property.
+ need(rec===null&&!item.seriesId,'RECURRENCE_REVIEW_REQUIRED');
+ need((type==='REQUEST'&&sens===undefined)||String(sens).toLowerCase()==='normal','PROTECTED_OR_UNVERIFIED_SENSITIVITY');
+ need(allDay===undefined||allDay===false,'ALL_DAY_REVIEW_REQUIRED');
+ return {s:epoch(s),e:epoch(e),type};
+}
+const CY_HANDOFF_TTL=300000;
+function cyHandoffParts(ms){
+ const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(ms));
+ const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+ return {date:p.year+'-'+p.month+'-'+p.day,time:p.hour+':'+p.minute};
+}
+function cyHandoffParse(hash,now=Date.now()){
+ const m=/^cyavail1=([0-9]{13})\.([0-9]{13})\.([0-7])\.([0-9]{13})$/.exec(String(hash||''));
+ if(!m)return null;
+ const [start,end,mask,issued]=m.slice(1).map(Number);
+ if(![start,end,mask,issued,now].every(Number.isSafeInteger)||issued>now||now-issued>=CY_HANDOFF_TTL||start<=now||end>now+90*86400000||start%60000||end%60000||end-start<300000||end-start>8*3600000)return null;
+ const s=cyHandoffParts(start),e=cyHandoffParts(end);
+ const stamp=x=>x.date+'T'+x.time;
+ // UK autumn repeated wall-clock times cannot safely be handed to a local-time-only form.
+ for(const t of [start,end])if([t-3600000,t+3600000].some(u=>stamp(cyHandoffParts(u))===stamp(cyHandoffParts(t))))return null;
+ if(s.date!==e.date||s.time>=e.time)return null;
+ return {date:s.date,startTime:s.time,endTime:e.time,people:['Dan',...['Annabelle','Nicola','Emma'].filter((_,i)=>mask&(1<<i))]};
+}
+function payload(s,e,m,now){const hash='cyavail1='+s+'.'+e+'.'+m+'.'+now;const parsed=cyHandoffParse(hash,now);need(parsed,'SLOT_OUTSIDE_HANDOFF_SCOPE');return {hash,parsed};}
+const messages={TIME_UNAVAILABLE:'Outlook did not provide exact meeting times.',OUTLOOK_READ_FAILED:'Outlook could not read the meeting fields.',RECURRENCE_REVIEW_REQUIRED:'Recurring or unverified recurrence: check the exact occurrence manually.',PROTECTED_OR_UNVERIFIED_SENSITIVITY:'Private, protected or unverified sensitivity: automatic handover is disabled.',ALL_DAY_REVIEW_REQUIRED:'All-day or unverified all-day meeting: check manually.',SLOT_OUTSIDE_HANDOFF_SCOPE:'Only future, same-day UK slots of 5 minutes to 8 hours, within 90 days, with unambiguous minute times are supported.',CONTEXT_CHANGED:'The Outlook item, account or selected colleagues changed. Reopen this pane and check again.',TIME_CHANGED:'Meeting times or eligibility changed while being checked. Review again.',ACCOUNT_REQUIRED:'This is not an authorised work mailbox.',BROWSER_UNAVAILABLE:'The external-browser API is unavailable.'};
+async function checkMeeting(){
+ if(!sameContext()||busy||!autoType(context.type)||!$('scope').checked||!browserSupported()||!validUrl(base))return;
+ const c=context,m=mask(),url=base;busy=true;controls();$('slot').textContent='';status('Reading meeting time without changing the item...');
+ try{
+  need(await allowedAccount(c.account),'ACCOUNT_REQUIRED');need(sameContext(),'CONTEXT_CHANGED');
+  const a=await snapshot(c.item,c.type);need(sameContext(),'CONTEXT_CHANGED');
+  payload(a.s,a.e,m,Date.now());
+  const b=await snapshot(c.item,c.type);need(a.s===b.s&&a.e===b.e,'TIME_CHANGED');
+  need(sameContext()&&context===c&&base===url&&mask()===m&&$('scope').checked,'CONTEXT_CHANGED');
+  need(browserSupported(),'BROWSER_UNAVAILABLE');const out=payload(b.s,b.e,m,Date.now());
+  $('slot').textContent=out.parsed.date+' | '+out.parsed.startTime+' - '+out.parsed.endTime+' (UK time)\n'+out.parsed.people.join(', ');
+  // The authenticated browser still requires the user to verify fields and click Check availability.
+  Office.context.ui.openBrowserWindow(url+'#'+out.hash);
+  status('Browser opening requested. Verify the prefilled slot and people, then check availability. No meeting changed.');
+ }catch(e){$('slot').textContent='';status((messages[e?.message]||'The meeting could not be checked safely.')+' Use Calendar Assistant manually. No meeting changed.');}
+ finally{$('scope').checked=false;busy=false;controls();}
+}
+async function init(info){
+ if(info?.host!==Office.HostType.Outlook){status('Step 204A hosted. Open Check meeting inside Outlook. No mailbox is connected here.');return;}
+ try{
+  const item=itemNow(),acct=account();need(Office.context.requirements.isSetSupported('Mailbox','1.3')&&item&&await allowedAccount(acct),'ACCOUNT_REQUIRED');
+  need(item===itemNow()&&acct===account(),'CONTEXT_CHANGED');const type=classify(item);need(type!=='UNSUPPORTED','MANUAL_ONLY');context={item,account:acct,type};
+  $('context').textContent=({APPOINTMENT:'Outlook appointment or meeting',REQUEST:'Incoming meeting invitation',RESPONSE:'Meeting update, response or cancellation',EMAIL:'Email or imported invitation notice'})[type];
+  $('contextNote').textContent=autoType(type)?'Check the exact Outlook time slot without changing or responding to this item.':'Automatic meeting times are not trusted for this message type. Open Calendar Assistant manually, or open the actual appointment in Outlook.';
+  try{base=validUrl(localStorage.getItem(STORAGE_KEY));}catch{base='';}$('url').value=base;$('settings').open=!base;$('workspace').hidden=false;controls();
+  status(browserSupported()?(base?'Connected. Ready for a read-only meeting check.':'Connected. Configure the existing private workspace link once.'):'External-browser opening is unavailable in this Outlook context. Use your existing Calendar Assistant bookmark.');
+ }catch(e){status((messages[e?.message]||'This Outlook context is not supported.')+' No meeting data transferred.');}
+}
+$('scope').addEventListener('change',controls);
+for(const p of PEOPLE)$(p).addEventListener('change',()=>{$('slot').textContent='';$('scope').checked=false;controls();});
+$('save').addEventListener('click',()=>{if(!sameContext()||busy)return;const v=validUrl($('url').value);if(!v){status('Use the exact existing HTTPS script.google.com/macros/s/.../exec link without parameters or fragments. Previous link unchanged.');return;}base=v;$('url').value=v;try{localStorage.setItem(STORAGE_KEY,v);status('Private workspace link remembered locally.');}catch{status('Private workspace link configured for this session only.');}$('settings').open=false;controls();});
+$('forget').addEventListener('click',()=>{if(!sameContext()||busy)return;base='';$('url').value='';try{localStorage.removeItem(STORAGE_KEY);status('Private workspace link forgotten.');}catch{status('Link cleared for this session; persistent storage could not be cleared.');}$('settings').open=true;controls();});
+$('open').addEventListener('click',()=>{if(!sameContext()||busy||!validUrl(base)||!browserSupported())return;$('scope').checked=false;$('slot').textContent='';controls();try{Office.context.ui.openBrowserWindow(base);status('Calendar Assistant opening requested. Enter and verify the meeting details manually. No meeting changed.');}catch{status('Could not open the browser. Use your existing bookmark.');}});
+$('check').addEventListener('click',checkMeeting);
+if(typeof Office!=='undefined'&&typeof Office.onReady==='function')Office.onReady(init);else status('Office.js unavailable. No mailbox connected.');
+</script></body></html>
