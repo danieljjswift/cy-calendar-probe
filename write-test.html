@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Concrete Youth Calendar - synthetic draft write test</title>
+<title>Concrete Youth Calendar - read-only draft verification</title>
 <script src="https://officeapis.public.onecdn.static.microsoft/1/office.js"></script>
 <style>
 :root{color-scheme:light dark;font:15px/1.5 system-ui,-apple-system,sans-serif}body{margin:0;padding:16px;max-width:650px}h1{font-size:21px;line-height:1.25}h2{font-size:17px}p{margin:.7em 0}button{font:inherit;border:1px solid #777;border-radius:7px;padding:10px 12px;cursor:pointer;background:#202b3a;color:white;margin:5px 0}button:disabled{opacity:.48;cursor:default}li{margin:.35em 0}#status{border:1px solid #888;border-radius:7px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}.pass{color:#178045}.fail{color:#b74728}small{opacity:.8}code{overflow-wrap:anywhere}section{margin:1.2em 0}label{display:flex;gap:8px;align-items:flex-start}label input{margin-top:6px;flex:none} input[type=email]{box-sizing:border-box;width:100%;font:inherit;padding:8px;border:1px solid #888;border-radius:5px;background:transparent;color:inherit} [hidden]{display:none!important}button:focus-visible,input:focus-visible{outline:3px solid #3186e8;outline-offset:3px}
@@ -11,22 +11,14 @@
 </head>
 <body>
 <h1>Concrete Youth Calendar</h1>
-<small>Step 200B &middot; Synthetic draft allocation test</small>
-<p>One explicit draft change only. No calendar save, invitation, Teamup request, production-system access or appointment-content logging.</p>
-<section id="setup"><h2>Test page hosted</h2><p>Install the separate Step 200B XML manifest in Outlook. The test operates only inside an appointment compose window.</p></section>
+<small>Step 200B.1 &middot; Read-only verification of the existing test draft</small>
+<p>Do not save or change the appointment. This page cannot insert an allocation command or make any calendar changes. It reports only synthetic test comparisons, not appointment contents.</p>
+<section id="setup"><h2>Read-only verification page hosted</h2><p>Reopen the existing CY Calendar Write Test pane in the same unsaved appointment. No new manifest is needed.</p></section>
 <section id="probe" hidden>
-<h2>Test the current draft</h2>
-<p>Use the Google-backed Concrete Youth calendar. Create a new unsaved appointment:</p>
-<ul><li>Subject: <code>CY NATIVE WRITE TEST 200B</code></li><li>21 December 2026, 16:10&ndash;16:20 GMT</li><li>Location: <code>CY TEST LOCATION</code></li><li>Body: <strong>CY NATIVE WRITE TEST 200B BODY</strong> (make the entire line bold)</li></ul>
-<p>No attendees, no recurrence, not all-day. Do not save.</p>
-<p><label for="account">Work calendar email address (checked locally only)</label><input id="account" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Enter your work Google account"></p>
-<button id="check" type="button" disabled>Check test draft</button>
-<section id="review" hidden>
-<h2>Proposed first line</h2><p><code>CY ALLOCATE: Dan; EE</code></p>
-<p>Keep the existing bold note below the command. Do not edit the appointment during this test.</p>
-<label><input id="confirm" type="checkbox">I confirm this is the new, unsaved synthetic appointment in the Concrete Youth Google calendar, with no attendees or recurrence.</label>
-<button id="apply" type="button" disabled>Apply test command to draft</button>
-</section>
+<h2>Verify the existing test draft</h2>
+<p>The exact Step 200B draft must still contain the existing allocation command and original bold note. Do not add or reapply anything.</p>
+<p><label for="account">Work calendar email address (local comparison only)</label><input id="account" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Enter your work Google account"></p>
+<button id="check" type="button" disabled>Verify existing draft (read only)</button>
 </section>
 <p id="status" role="status" aria-live="polite">Waiting for Office.js initialisation.</p>
 <script>
@@ -45,30 +37,51 @@ function officeCall(object,method,args=[]){
  });
 }
 async function required(object,method,args,label){const r=await officeCall(object,method,args);if(!r.ok)throw new Error(label+'_'+r.reason);return r.value;}
-const lines=v=>typeof v==='string'?v.replace(/\r\n?/g,'\n').split('\n').map(x=>x.trim()).filter(Boolean):[];
-const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const exactDate=(v,expected)=>v instanceof Date&&Number.isFinite(v.getTime())&&v.toISOString()===expected;
 function currentItem(){return Office.context?.mailbox?.item;}
 function correctAccount(){const expected=$('account').value.trim().toLowerCase();return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(expected)&&String(Office.context?.mailbox?.userProfile?.emailAddress||'').toLowerCase()===expected;}
-function boldNote(html){
- if(typeof html!=='string'||html.length>100000)return false;
- const doc=new DOMParser().parseFromString(html,'text/html');
- const walker=doc.createTreeWalker(doc.body,NodeFilter.SHOW_TEXT);
- const chars=[];let node;
- while((node=walker.nextNode())){
-  if(node.parentElement?.closest('script,style,template,head'))continue;
-  let bold=false;
-  for(let e=node.parentElement;e&&e!==doc.documentElement;e=e.parentElement){
-   const w=e.style?.fontWeight?.trim().toLowerCase();
-   if(w==='normal'||w==='400'||w==='lighter'){bold=false;break;}
-   if(w==='bold'||w==='bolder'||(Number.isFinite(Number(w))&&Number(w)>=600)||/^(B|STRONG)$/.test(e.tagName)){bold=true;break;}
-  }
-  for(const c of node.nodeValue||'')chars.push({c,bold});
- }
- const text=chars.map(x=>x.c).join('');const at=text.indexOf(F.note);
- return at>=0&&text.lastIndexOf(F.note)===at&&chars.slice(at,at+F.note.length).every(x=>x.bold||/\s/.test(x.c));
+
+const blockTags=new Set(['ADDRESS','ARTICLE','ASIDE','BLOCKQUOTE','DIV','DL','DT','DD','FIELDSET','FIGCAPTION','FIGURE','FOOTER','FORM','H1','H2','H3','H4','H5','H6','HEADER','HR','LI','MAIN','NAV','OL','P','PRE','SECTION','TABLE','TBODY','TD','TH','TR','UL']);
+function cleanText(value){return typeof value==='string'?value.replace(/\r\n?|\u2028|\u2029/g,'\n').replace(/\u00a0/g,' '):null;}
+function classify(value){
+ const s=cleanText(value);if(s===null||s.length>100000)return 'UNSUPPORTED_VALUE';
+ const parts=s.split('\n').map(x=>x.trim()).filter(Boolean);
+ if(parts.length===2&&parts[0]===F.command&&parts[1]===F.note)return 'EXACT_TWO_LINES';
+ if(parts.length===1&&parts[0]===F.note)return 'ORIGINAL_NOTE_ONLY';
+ if(parts.length===1&&parts[0]===F.command)return 'COMMAND_ONLY';
+ if(parts.length===1&&[F.command+F.note,F.command+' '+F.note].includes(parts[0]))return 'EXPECTED_TEXT_WITHOUT_LINE_BREAK';
+ if(s.split(F.command).length>2)return 'REPEATED_COMMAND';
+ if(s.split(F.note).length>2)return 'REPEATED_NOTE';
+ return 'UNEXPECTED_CONTENT_OR_WHITESPACE';
 }
-async function snapshot(item,after=false){
+function inspectHtml(html){
+ if(typeof html!=='string'||html.length>100000)return {shape:'UNSUPPORTED_VALUE',bold:false};
+ // Parse in an inert template. Never attach returned content to the visible page.
+ const t=document.createElement('template');t.innerHTML=html;
+ const chars=[];let unsupported=false;
+ function boundary(){if(chars.length&&chars[chars.length-1].c!=='\n')chars.push({c:'\n',bold:false});}
+ function walk(n,bold){
+  if(n.nodeType===Node.TEXT_NODE){for(const c of n.nodeValue||'')chars.push({c,bold});return;}
+  if(n.nodeType===Node.DOCUMENT_FRAGMENT_NODE){for(const child of n.childNodes)walk(child,bold);return;}
+  if(n.nodeType!==Node.ELEMENT_NODE)return;
+  const tag=n.tagName;
+  if(['HEAD','TITLE','META','LINK','STYLE','SCRIPT','TEMPLATE'].includes(tag))return;
+  if(['IMG','IFRAME','OBJECT','EMBED','SVG','VIDEO','AUDIO','INPUT','BUTTON'].includes(tag)){unsupported=true;return;}
+  if(n.hidden||n.style?.display==='none'||n.style?.visibility==='hidden'){unsupported=true;return;}
+  const w=n.style?.fontWeight?.trim().toLowerCase();
+  if(w==='normal'||w==='400'||w==='lighter')bold=false;
+  else if(w==='bold'||w==='bolder'||(w&&Number.isFinite(Number(w))&&Number(w)>=600)||tag==='B'||tag==='STRONG')bold=true;
+  if(tag==='BR'){boundary();return;}
+  const block=blockTags.has(tag);if(block)boundary();
+  for(const child of n.childNodes)walk(child,bold);
+  if(block)boundary();
+ }
+ walk(t.content,false);
+ const text=chars.map(x=>x.c).join('');const at=text.indexOf(F.note);
+ const bold=at>=0&&text.lastIndexOf(F.note)===at&&chars.slice(at,at+F.note.length).every(x=>x.bold||/\s/.test(x.c));
+ return {shape:unsupported?'UNSUPPORTED_HTML_CONTENT':classify(text),bold};
+}
+async function inspect(item){
  if(!item||item!==currentItem()||item.itemType!==Office.MailboxEnums.ItemType.Appointment)throw new Error('APPOINTMENT_CONTEXT_REQUIRED');
  if(!correctAccount())throw new Error('EXPECTED_GOOGLE_ACCOUNT_REQUIRED');
  const subject=await required(item.subject,'getAsync',[],'SUBJECT');
@@ -80,7 +93,6 @@ async function snapshot(item,after=false){
  const req=await required(item.requiredAttendees,'getAsync',[],'REQUIRED_ATTENDEES');
  const opt=await required(item.optionalAttendees,'getAsync',[],'OPTIONAL_ATTENDEES');
  if(!Array.isArray(req)||req.length||!Array.isArray(opt)||opt.length)throw new Error('NO_ATTENDEES_REQUIRED');
- // If the client exposes the recurrence reader, require its positive non-recurring result.
  if(item.recurrence&&typeof item.recurrence.getAsync==='function'){
   const recurrence=await required(item.recurrence,'getAsync',[],'RECURRENCE');
   if(recurrence!==null&&recurrence!==undefined)throw new Error('NON_RECURRING_DRAFT_REQUIRED');
@@ -89,54 +101,23 @@ async function snapshot(item,after=false){
  if(type!==Office.CoercionType.Html)throw new Error('HTML_BODY_REQUIRED');
  const text=await required(item.body,'getAsync',[Office.CoercionType.Text],'BODY_TEXT');
  const html=await required(item.body,'getAsync',[Office.CoercionType.Html],'BODY_HTML');
- if(!same(lines(text),after?[F.command,F.note]:[F.note]))throw new Error(after?'COMMAND_OR_NOTES_READBACK_DIFFERS':'EXACT_SINGLE_NOTE_REQUIRED');
- if(!boldNote(html))throw new Error(after?'BOLD_NOTE_READBACK_REVIEW':'BOLD_TEST_NOTE_REQUIRED');
  if(item!==currentItem()||!correctAccount()||await required(item.subject,'getAsync',[],'SUBJECT_RECHECK')!==F.subject)throw new Error('DRAFT_CONTEXT_CHANGED');
- return {account:$('account').value.trim().toLowerCase(),subject,start:start.toISOString(),end:end.toISOString(),loc,text:lines(text),html,type};
+ const plain=classify(text),rich=inspectHtml(html);
+ const verdict=plain==='EXACT_TWO_LINES'&&rich.shape==='EXACT_TWO_LINES'&&rich.bold?'READBACK_VERIFIED':rich.shape==='EXACT_TWO_LINES'&&rich.bold?'HTML_CONFIRMED_TEXT_VARIANCE':'READBACK_REVIEW';
+ return {verdict,plain,rich};
 }
-let ready=false,busy=false,attempted=false,reviewed=null,reviewItem=null;
-function controls(){
- $('check').disabled=!ready||busy||attempted;
- $('account').disabled=busy||attempted;
- $('confirm').disabled=busy||attempted;
- $('apply').disabled=!ready||busy||attempted||!reviewed||!$('confirm').checked;
-}
-$('confirm').addEventListener('change',controls);
-$('account').addEventListener('input',()=>{reviewed=null;reviewItem=null;$('review').hidden=true;$('confirm').checked=false;controls();});
+let ready=false,busy=false;
 $('check').addEventListener('click',async()=>{
- if(!ready||busy||attempted)return;
- busy=true;reviewed=null;reviewItem=null;$('confirm').checked=false;$('review').hidden=true;controls();report('Checking the exact synthetic draft...');
- try{const item=currentItem();reviewed=await snapshot(item);reviewItem=item;$('review').hidden=false;report('DRAFT_CHECK_PASSED\nAccount, subject, times, location, no attendees, exact note and bold formatting verified. No changes made.','pass');}
- catch(e){report('DRAFT_CHECK_REVIEW\n'+safeReason(e)+'\nNo changes made.','fail');}
- finally{busy=false;controls();}
-});
-function safeReason(e){const s=String(e?.message||'');return /^[A-Z_]{3,90}$/.test(s)?s:'UNEXPECTED_RUNTIME_ERROR';}
-$('apply').addEventListener('click',async()=>{
- if(!ready||busy||attempted||!reviewed||!$('confirm').checked)return;
- busy=true;controls();report('Rechecking the draft before the single permitted write...');
- try{
-  const item=reviewItem;
-  const fresh=await snapshot(item);
-  // Refuse any changes since explicit review, including unexpected HTML differences.
-  if(!same(fresh,reviewed)||currentItem()!==item||!correctAccount())throw new Error('DRAFT_CHANGED_SINCE_REVIEW');
-  if(typeof item.body.prependAsync!=='function')throw new Error('PREPEND_METHOD_UNAVAILABLE');
-  // Do not retry even if the asynchronous result is lost.
-  attempted=true;controls();
-  const result=await officeCall(item.body,'prependAsync',['<div>'+F.command+'</div>',{coercionType:Office.CoercionType.Html}]);
-  const post=await snapshot(item,true);
-  if(!result.ok)throw new Error('WRITE_ACKNOWLEDGEMENT_'+result.reason);
-  if(post.subject!==fresh.subject||post.start!==fresh.start||post.end!==fresh.end||post.loc!==fresh.loc)throw new Error('OTHER_FIELDS_CHANGED');
-  report('DRAFT_WRITE_TEST_PASSED\nSingle first-line command: PASS\nOriginal note text: PASS\nBold note formatting: PASS\nSubject, times and location: PASS\nNo attendees: PASS\nNo save or send requested.\nDo not save. Send a screenshot of the result, then discard when instructed.','pass');
- }catch(e){report((attempted?'DRAFT_WRITE_REVIEW - DO NOT RETRY':'DRAFT_CHECK_REVIEW')+'\n'+safeReason(e)+'\n'+(attempted?'The draft may have changed. Do not save or retry. Inspect the visible draft and send a screenshot.':'No write attempted. Recheck the exact draft before continuing.'),'fail');}
- finally{busy=false;reviewed=null;reviewItem=null;$('confirm').checked=false;$('review').hidden=true;controls();}
+ if(!ready||busy)return;busy=true;$('check').disabled=true;$('account').disabled=true;report('Reading the current synthetic draft. No changes...');
+ try{const r=await inspect(currentItem());report(r.verdict+'\nPlain-text readback: '+r.plain+'\nHTML readback: '+r.rich.shape+'\nOriginal note bold: '+(r.rich.bold?'PASS':'REVIEW')+'\nSubject, times, location and no attendees: PASS\nNo write or save attempted. Do not save yet.',r.verdict==='READBACK_VERIFIED'?'pass':'fail');}
+ catch(e){const reason=String(e?.message||'');report('READBACK_REVIEW\n'+(/^[A-Z_]{3,90}$/.test(reason)?reason:'UNEXPECTED_RUNTIME_ERROR')+'\nNo write or save attempted.','fail');}
+ finally{busy=false;$('check').disabled=!ready;$('account').disabled=false;}
 });
 function start(info){
- if(info?.host!==Office.HostType.Outlook){report('Browser setup mode. This page is not an Outlook appointment.');return;}
+ if(info?.host!==Office.HostType.Outlook){report('Browser setup mode. Step 200B.1 is ready. Open the existing test pane in Outlook.');return;}
  $('setup').hidden=true;$('probe').hidden=false;
  try{ready=Office.context.requirements.isSetSupported('Mailbox','1.3')&&!!currentItem();}catch{ready=false;}
- controls();report(ready?'Outlook connected. Check the exact synthetic draft.':'Outlook compose context or Mailbox 1.3 unavailable.');
+ $('check').disabled=!ready;report(ready?'Outlook connected. Read-only verification of the existing draft.':'Outlook compose context unavailable.');
 }
 if(typeof Office!=='undefined'&&typeof Office.onReady==='function')Office.onReady(start);else report('Office.js unavailable. No appointment access.');
-</script>
-</body>
-</html>
+</script></body></html>
