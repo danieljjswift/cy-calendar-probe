@@ -3,13 +3,13 @@
 <style>
 :root{color-scheme:light dark;font:14px/1.5 system-ui,-apple-system,sans-serif;--line:#9998;--muted:#777;--accent:#146e67}*{box-sizing:border-box}body{margin:0;padding:16px;max-width:640px}h1{font-size:21px;line-height:1.2;margin:3px 0 6px}h2{font-size:15px;margin:0 0 8px}p{margin:8px 0}small,.muted{font-size:12px;opacity:.85}.eyebrow{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}section,fieldset{border:1px solid var(--line);border-radius:8px;padding:12px;margin:14px 0;min-width:0}legend{font-weight:600}.choice{display:flex;gap:9px;align-items:flex-start;padding:7px 0}input[type=checkbox]{width:17px;height:17px;flex:none;margin:3px 0 0;accent-color:var(--accent)}button{font:600 14px/1.35 system-ui,sans-serif;width:100%;padding:11px;border:1px solid var(--line);border-radius:7px;cursor:pointer;margin:6px 0;background:transparent;color:inherit}button.primary{background:#172e43;color:#fff}button:disabled{opacity:.45;cursor:default}input[type=url]{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;font:inherit;margin:8px 0}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #2586df;outline-offset:3px}#status{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);padding:10px;border-radius:6px}#slot{font-weight:600;white-space:pre-wrap}summary{cursor:pointer}[hidden]{display:none!important}
 </style></head><body>
-<header><div class="eyebrow">Concrete Youth | Diary tools</div><h1>Check meeting</h1><small>Step 204A &middot; Meeting and invitation availability</small></header>
+<header><div class="eyebrow">Concrete Youth | Diary tools</div><h1>Check meeting</h1><small>Step 204B &middot; Meeting and invitation availability</small></header>
 <p id="status" role="status" aria-live="polite">Connecting to Outlook...</p>
 <section id="workspace" hidden>
 <h2 id="context">Meeting context</h2><p id="contextNote" class="muted"></p>
 <fieldset><legend>Whose availability?</legend><label class="choice"><input type="checkbox" checked disabled>Dan (always included)</label><label class="choice"><input type="checkbox" id="annabelle">Annabelle</label><label class="choice"><input type="checkbox" id="nicola">Nicola</label><label class="choice"><input type="checkbox" id="emma">Emma</label></fieldset>
 <p class="muted">Selection is for diary checks only. It does not invite anyone or allocate the meeting to Teamup.</p>
-<label class="choice"><input type="checkbox" id="scope"><span>I confirm this is a non-confidential Concrete Youth work meeting, in a single timed slot. Its time and the selected colleagues may be passed to my private Calendar Assistant.</span></label>
+<label class="choice"><input type="checkbox" id="scope"><span>I confirm this is a non-confidential Concrete Youth work meeting, in a single timed slot (not all-day or recurring). Its time and the selected colleagues may be passed to my private Calendar Assistant.</span></label>
 <button id="check" class="primary" disabled>Check this meeting's availability</button>
 <p id="slot" aria-live="polite"></p>
 <p class="muted">Existing meetings or tentative copies may appear as conflicts with themselves. Never treat this check as permission to accept, decline, send, reschedule or book a meeting. Recurring and unsupported items need manual review. Private diary, working hours and travel still need separate checks.</p>
@@ -38,16 +38,31 @@ function sameContext(){try{return !!context&&itemNow()===context.item&&account()
 function mask(){return PEOPLE.reduce((m,k,i)=>m+($(k).checked?1<<i:0),0);}
 function controls(){const active=sameContext()&&!busy;for(const k of [...PEOPLE,'scope','url','save','forget'])$(k).disabled=!active;$('open').disabled=!active||!validUrl(base)||!browserSupported();$('check').disabled=!active||!autoType(context?.type)||!$('scope').checked||!validUrl(base)||!browserSupported();}
 function getAsync(obj){return new Promise((resolve,reject)=>{let done=false;const finish=(ok,value)=>{if(done)return;done=true;clearTimeout(timer);ok?resolve(value):reject(new Error('OUTLOOK_READ_FAILED'));};const timer=setTimeout(()=>finish(false),8000);try{obj.getAsync(r=>finish(r?.status===Office.AsyncResultStatus.Succeeded,r?.value));}catch{finish(false);}});}
-async function readProp(item,key){const v=item[key];return v&&typeof v.getAsync==='function'?getAsync(v):v;}
+// Step 204B: use only the established field reads for automatic handover.
+// isAllDayEvent.getAsync is a preview API, not suitable for production.
+async function readProp(item,key){
+ try{const v=item[key];return v&&typeof v.getAsync==='function'?await getAsync(v):v;}
+ catch{throw new Error('OUTLOOK_READ_'+key.toUpperCase());}
+}
 function epoch(v){need(Object.prototype.toString.call(v)==='[object Date]'&&Number.isSafeInteger(+v),'TIME_UNAVAILABLE');return +v;}
+function checkAllDayFlag(item){
+ // A readable boolean is useful, but never invoke a preview method. If the
+ // preview property is unavailable, explicit timed-slot confirmation and the
+ // existing same-day 5-minute-to-8-hour validation still exclude all-day slots.
+ let flag;
+ try{flag=item.isAllDayEvent;}catch{return;}
+ if(flag===undefined||flag===false)return;
+ if(flag&&typeof flag==='object'&&typeof flag.getAsync==='function')return;
+ need(false,'ALL_DAY_REVIEW_REQUIRED');
+}
 async function snapshot(item,type){
  need(autoType(type),'MANUAL_ONLY');
- const [s,e,rec,sens,allDay]=await Promise.all(['start','end','recurrence','sensitivity','isAllDayEvent'].map(key=>readProp(item,key)));
+ const [s,e,rec,sens]=await Promise.all(['start','end','recurrence','sensitivity'].map(key=>readProp(item,key)));
  // Unknown recurrence is never silently treated as a single meeting. Message-read sensitivity
  // is not always available; only explicit owner confirmation can cover the absent property.
  need(rec===null&&!item.seriesId,'RECURRENCE_REVIEW_REQUIRED');
  need((type==='REQUEST'&&sens===undefined)||String(sens).toLowerCase()==='normal','PROTECTED_OR_UNVERIFIED_SENSITIVITY');
- need(allDay===undefined||allDay===false,'ALL_DAY_REVIEW_REQUIRED');
+ checkAllDayFlag(item);
  return {s:epoch(s),e:epoch(e),type};
 }
 const CY_HANDOFF_TTL=300000;
@@ -69,7 +84,7 @@ function cyHandoffParse(hash,now=Date.now()){
  return {date:s.date,startTime:s.time,endTime:e.time,people:['Dan',...['Annabelle','Nicola','Emma'].filter((_,i)=>mask&(1<<i))]};
 }
 function payload(s,e,m,now){const hash='cyavail1='+s+'.'+e+'.'+m+'.'+now;const parsed=cyHandoffParse(hash,now);need(parsed,'SLOT_OUTSIDE_HANDOFF_SCOPE');return {hash,parsed};}
-const messages={TIME_UNAVAILABLE:'Outlook did not provide exact meeting times.',OUTLOOK_READ_FAILED:'Outlook could not read the meeting fields.',RECURRENCE_REVIEW_REQUIRED:'Recurring or unverified recurrence: check the exact occurrence manually.',PROTECTED_OR_UNVERIFIED_SENSITIVITY:'Private, protected or unverified sensitivity: automatic handover is disabled.',ALL_DAY_REVIEW_REQUIRED:'All-day or unverified all-day meeting: check manually.',SLOT_OUTSIDE_HANDOFF_SCOPE:'Only future, same-day UK slots of 5 minutes to 8 hours, within 90 days, with unambiguous minute times are supported.',CONTEXT_CHANGED:'The Outlook item, account or selected colleagues changed. Reopen this pane and check again.',TIME_CHANGED:'Meeting times or eligibility changed while being checked. Review again.',ACCOUNT_REQUIRED:'This is not an authorised work mailbox.',BROWSER_UNAVAILABLE:'The external-browser API is unavailable.'};
+const messages={TIME_UNAVAILABLE:'Outlook did not provide exact meeting times.',OUTLOOK_READ_FAILED:'Outlook could not read the meeting fields.',OUTLOOK_READ_START:'Outlook could not read the meeting start time [START].',OUTLOOK_READ_END:'Outlook could not read the meeting end time [END].',OUTLOOK_READ_RECURRENCE:'Outlook could not verify recurrence [RECURRENCE].',OUTLOOK_READ_SENSITIVITY:'Outlook could not verify meeting sensitivity [SENSITIVITY].',RECURRENCE_REVIEW_REQUIRED:'Recurring or unverified recurrence: check the exact occurrence manually.',PROTECTED_OR_UNVERIFIED_SENSITIVITY:'Private, protected or unverified sensitivity: automatic handover is disabled.',ALL_DAY_REVIEW_REQUIRED:'All-day or unverified all-day meeting: check manually.',SLOT_OUTSIDE_HANDOFF_SCOPE:'Only future, same-day UK slots of 5 minutes to 8 hours, within 90 days, with unambiguous minute times are supported.',CONTEXT_CHANGED:'The Outlook item, account or selected colleagues changed. Reopen this pane and check again.',TIME_CHANGED:'Meeting times or eligibility changed while being checked. Review again.',ACCOUNT_REQUIRED:'This is not an authorised work mailbox.',BROWSER_UNAVAILABLE:'The external-browser API is unavailable.'};
 async function checkMeeting(){
  if(!sameContext()||busy||!autoType(context.type)||!$('scope').checked||!browserSupported()||!validUrl(base))return;
  const c=context,m=mask(),url=base;busy=true;controls();$('slot').textContent='';status('Reading meeting time without changing the item...');
@@ -88,7 +103,7 @@ async function checkMeeting(){
  finally{$('scope').checked=false;busy=false;controls();}
 }
 async function init(info){
- if(info?.host!==Office.HostType.Outlook){status('Step 204A hosted. Open Check meeting inside Outlook. No mailbox is connected here.');return;}
+ if(info?.host!==Office.HostType.Outlook){status('Step 204B hosted. Open Check meeting inside Outlook. No mailbox is connected here.');return;}
  try{
   const item=itemNow(),acct=account();need(Office.context.requirements.isSetSupported('Mailbox','1.3')&&item&&await allowedAccount(acct),'ACCOUNT_REQUIRED');
   need(item===itemNow()&&acct===account(),'CONTEXT_CHANGED');const type=classify(item);need(type!=='UNSUPPORTED','MANUAL_ONLY');context={item,account:acct,type};
