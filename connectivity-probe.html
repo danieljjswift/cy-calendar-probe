@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>CY Outlook connectivity probe</title>
+<script src="https://officeapis.public.onecdn.static.microsoft/1/office.js"></script>
+<style>
+:root{color-scheme:light dark;font:15px/1.5 system-ui,-apple-system,sans-serif}body{margin:0;padding:18px;max-width:620px}h1{font-size:22px;line-height:1.2;margin:0 0 6px}p{margin:12px 0}label{font-weight:600;display:block}input,button{box-sizing:border-box;font:inherit;width:100%;padding:10px;margin:8px 0;border:1px solid #777;border-radius:7px}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #888;border-radius:7px;padding:12px}a{display:block;margin:12px 0}small{display:block;opacity:.85} [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>Outlook connectivity probe</h1>
+<small>CONCRETE YOUTH | Step 202D.18 | isolated synthetic test</small>
+<p>No appointment, mailbox or Teamup data is read or written. Use only the separate owner-only connectivity sandbox. Do not enter a password, token or production endpoint.</p>
+<label for="url">Sandbox web app URL</label>
+<input id="url" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
+<button id="fetch">Test direct connection</button>
+<button id="dialog" disabled>Open separate Outlook test dialog</button>
+<a id="navigate" hidden rel="noreferrer">Open sandbox directly in this dialog</a>
+<button id="return" hidden>Return synthetic result to Outlook</button>
+<pre id="status" role="status" aria-live="polite">Ready. No connection attempted.</pre>
+<small id="host">Checking Office runtime...</small>
+<script>
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const origin = location.origin;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const isDialog = params.get('mode') === 'dialog';
+  const challenge = params.get('challenge') || '';
+  const states = new Set(['NOT_TESTED','SANDBOX_RESPONSE_VERIFIED','FETCH_BLOCKED_OR_NETWORK_ERROR','FETCH_TIMED_OUT','HTTP_ERROR','UNEXPECTED_RESPONSE','RESPONSE_NOT_FRESH','URL_INVALID']);
+  let last = 'NOT_TESTED', active = false, dialog = null;
+  function show(message) { $('status').textContent = message; }
+  function valid(raw) {
+    const s = String(raw || '').trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(s)) return null;
+    return s;
+  }
+  const sandboxHash = '805f83f0543eb100449ce5a6e4f285c48809fe4221f21c1f43269e5460fa6d86';
+  async function allowed(raw) {
+    const u = valid(raw);
+    if (!u || !window.crypto || !crypto.subtle) return null;
+    try {
+      const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(u));
+      return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===sandboxHash ? u : null;
+    } catch (_) { return null; }
+  }
+  function setResult(code, detail = '') { last = code; show(code + (detail ? '\n' + detail : '')); }
+  async function updateLink() {
+    $('navigate').hidden = true;
+    $('navigate').removeAttribute('href');
+    if (!isDialog) return;
+    const raw=$('url').value;
+    const u=await allowed(raw);
+    if(raw!==$('url').value) return;
+    $('navigate').hidden = !u;
+    if (u && isDialog) $('navigate').href = u;
+    else $('navigate').removeAttribute('href');
+  }
+  $('url').addEventListener('input', updateLink);
+  if (isDialog) {
+    $('dialog').hidden = true;
+    $('url').value = valid(params.get('endpoint')) || '';
+    updateLink();
+  }
+  $('fetch').addEventListener('click', async () => {
+    if (active) return;
+    active = true; $('fetch').disabled = true; $('url').disabled = true;
+    const u = await allowed($('url').value);
+    if (!u) { setResult('URL_INVALID','Only the designated sandbox URL is permitted.'); active=false; $('fetch').disabled=false; $('url').disabled=false; return; }
+    show('Testing the synthetic sandbox response...');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch(u, {method:'GET', credentials:'include', cache:'no-store', redirect:'follow', referrerPolicy:'no-referrer', signal:controller.signal});
+      if (!response.ok) { setResult('HTTP_ERROR','HTTP '+response.status); return; }
+      let data;
+      try { data = await response.json(); } catch (e) { if (controller.signal.aborted) throw e; setResult('UNEXPECTED_RESPONSE','The response was not the expected sandbox JSON.'); return; }
+      if (!data || data.status !== 'CY_CONNECTIVITY_SANDBOX_OK' || data.version !== '202D.16' || typeof data.checkedAt !== 'string' || !Number.isFinite(Date.parse(data.checkedAt))) { setResult('UNEXPECTED_RESPONSE','The expected synthetic status and version were not present.'); return; }
+      const age = Date.now()-Date.parse(data.checkedAt);
+      if (age < -30000 || age > 120000) { setResult('RESPONSE_NOT_FRESH','The sandbox timestamp is outside the allowed clock window.'); return; }
+      setResult('SANDBOX_RESPONSE_VERIFIED','Version 202D.16\nChecked at '+new Date(data.checkedAt).toISOString());
+    } catch (e) {
+      setResult(controller.signal.aborted?'FETCH_TIMED_OUT':'FETCH_BLOCKED_OR_NETWORK_ERROR','No authenticated JSON response could be verified. This does not establish the cause.');
+    } finally {
+      clearTimeout(timer); active=false; $('fetch').disabled=false; $('url').disabled=false;
+    }
+  });
+  if (!window.Office || typeof Office.onReady !== 'function') { $('host').textContent='Standalone browser; Outlook dialog unavailable.'; return; }
+  Office.onReady(info => {
+    const ui = Office.context && Office.context.ui;
+    $('host').textContent=info && info.host ? 'Office runtime detected: '+String(info.host) : 'Standalone browser; Outlook dialog unavailable.';
+    if (isDialog) {
+      $('return').hidden = !(ui && typeof ui.messageParent === 'function' && /^[a-f0-9]{32}$/.test(challenge));
+      $('return').addEventListener('click', () => {
+        if (active || !states.has(last)) return;
+        try { ui.messageParent(JSON.stringify({probe:'CY202D18',challenge,result:last}),{targetOrigin:origin}); }
+        catch (_) { show('DIALOG_RETURN_UNAVAILABLE'); }
+      });
+      return;
+    }
+    if (!ui || typeof ui.displayDialogAsync !== 'function' || !window.crypto || typeof crypto.getRandomValues !== 'function') return;
+    $('dialog').disabled = false;
+    $('dialog').addEventListener('click', async () => {
+      if (dialog || active) return;
+      $('dialog').disabled=true;
+      const raw=$('url').value;
+      const u=await allowed(raw);
+      if (!u || raw!==$('url').value || active) { setResult('URL_INVALID'); $('dialog').disabled=false; return; }
+      const bytes=crypto.getRandomValues(new Uint8Array(16));
+      const nonce=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+      const target=origin+location.pathname+'#'+new URLSearchParams({mode:'dialog',challenge:nonce,endpoint:u}).toString();
+      $('dialog').disabled=true;
+      try { ui.displayDialogAsync(target,{height:65,width:55,displayInIframe:false},result => {
+        if(result.status!==Office.AsyncResultStatus.Succeeded){show('DIALOG_OPEN_FAILED\nOffice code: '+String(result.error && result.error.code || 'unknown'));$('dialog').disabled=false;return;}
+        dialog=result.value;
+        dialog.addEventHandler(Office.EventType.DialogMessageReceived,arg => {
+          let msg;try{msg=JSON.parse(arg.message);}catch(_){return;}
+          if((arg.origin && arg.origin!==origin)||!msg||msg.probe!=='CY202D18'||msg.challenge!==nonce||!states.has(msg.result)) return;
+          show('DIALOG_ROUNDTRIP_RECEIVED\nDialog direct connection: '+msg.result+'\nOrigin metadata: '+(arg.origin===origin?'matched':'not supplied by host')+'\nSynthetic result only; no authentication token exchanged.');
+          const closing=dialog;dialog=null;$('dialog').disabled=false;closing.close();
+        });
+        dialog.addEventHandler(Office.EventType.DialogEventReceived,arg=>{if(!dialog)return;dialog=null;$('dialog').disabled=false;show('DIALOG_CLOSED_OR_ERROR\nOffice code: '+String(arg.error||'unknown'));});
+        show('DIALOG_OPENED\nRun the direct test in the dialog and return its synthetic result.');
+      }); } catch (_) { dialog=null;$('dialog').disabled=false;show('DIALOG_OPEN_FAILED'); }
+    });
+  });
+})();
+</script>
+</body>
+</html>
