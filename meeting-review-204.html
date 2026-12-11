@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:light dark;font:14px/1.5 system-ui,-apple-system,sans-serif;--line:#9998;--muted:#777;--accent:#146e67}*{box-sizing:border-box}body{margin:0;padding:16px;max-width:640px}h1{font-size:21px;line-height:1.2;margin:3px 0 6px}h2{font-size:15px;margin:0 0 8px}p{margin:8px 0}small,.muted{font-size:12px;opacity:.85}.eyebrow{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}section,fieldset{border:1px solid var(--line);border-radius:8px;padding:12px;margin:14px 0;min-width:0}legend{font-weight:600}.choice{display:flex;gap:9px;align-items:flex-start;padding:7px 0}input[type=checkbox]{width:17px;height:17px;flex:none;margin:3px 0 0;accent-color:var(--accent)}button{font:600 14px/1.35 system-ui,sans-serif;width:100%;padding:11px;border:1px solid var(--line);border-radius:7px;cursor:pointer;margin:6px 0;background:transparent;color:inherit}button.primary{background:#172e43;color:#fff}button:disabled{opacity:.45;cursor:default}input[type=url]{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;font:inherit;margin:8px 0}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #2586df;outline-offset:3px}#status{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);padding:10px;border-radius:6px}#slot{font-weight:600;white-space:pre-wrap}summary{cursor:pointer}[hidden]{display:none!important}
 </style></head><body>
-<header><div class="eyebrow">Concrete Youth | Diary tools</div><h1>Check meeting</h1><small>Step 204B &middot; Meeting and invitation availability</small></header>
+<header><div class="eyebrow">Concrete Youth | Diary tools</div><h1>Check meeting</h1><small>Step 205A &middot; Meeting availability and embedded connectivity</small></header>
 <p id="status" role="status" aria-live="polite">Connecting to Outlook...</p>
 <section id="workspace" hidden>
 <h2 id="context">Meeting context</h2><p id="contextNote" class="muted"></p>
@@ -16,6 +16,7 @@
 <button id="open" disabled>Open Calendar Assistant manually</button>
 <p class="muted">Only the selected time slot and colleague flags are passed during a prefilled check. The temporary URL fragment may appear in browser history. No subject, body, location, meeting link, external attendee or appointment ID is transferred. No Outlook, Google or Teamup item is changed.</p>
 <details id="settings"><summary>Private workspace link</summary><label for="url">Owner-only Apps Script web app URL</label><input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec"><button id="save">Remember link on this device</button><button id="forget">Forget saved link</button><small>Use the existing Calendar Assistant link. Never enter passwords, tokens or other credentials.</small></details>
+<details id="probe205Details"><summary>Development test | Step 205A</summary><p class="muted">Public connectivity only. Runs two fixed, credential-free requests: a synthetic GitHub Pages response and Google's public Calendar API specification. No meeting data, account credentials or diary contents are sent. No browser opens. This does not check actual availability.</p><button id="probe205" type="button">Run embedded connectivity test</button><p id="probe205Result" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere">Not yet tested.</p></details>
 </section>
 <script>
 'use strict';
@@ -120,4 +121,47 @@ $('forget').addEventListener('click',()=>{if(!sameContext()||busy)return;base=''
 $('open').addEventListener('click',()=>{if(!sameContext()||busy||!validUrl(base)||!browserSupported())return;$('scope').checked=false;$('slot').textContent='';controls();try{Office.context.ui.openBrowserWindow(base);status('Calendar Assistant opening requested. Enter and verify the meeting details manually. No meeting changed.');}catch{status('Could not open the browser. Use your existing bookmark.');}});
 $('check').addEventListener('click',checkMeeting);
 if(typeof Office!=='undefined'&&typeof Office.onReady==='function')Office.onReady(init);else status('Office.js unavailable. No mailbox connected.');
-</script></body></html>
+</script>
+<script>
+/* Step 205A: strictly public transport diagnostic. No live diary access. */
+(function(){
+'use strict';
+const source='https://danieljjswift.github.io/cy-calendar-probe/cy-connectivity-205a.json';
+const discovery='https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest';
+const button=$('probe205'),result=$('probe205Result');
+let running=false;
+async function readPublic(url,valid,timeout=8000){
+ if(typeof fetch!=='function'||typeof AbortController!=='function')return 'UNSUPPORTED';
+ const controller=new AbortController();let timer;
+ try{
+  const work=(async()=>{
+   const response=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
+   if(!response.ok)return 'HTTP_ERROR';
+   if(response.url!==url||response.redirected)return 'UNEXPECTED_RESPONSE';
+   if(!/^application\/(?:[a-z0-9.+-]*\+)?json\b/i.test(response.headers.get('content-type')||''))return 'UNEXPECTED_RESPONSE';
+   const data=await response.json();
+   return valid(data)?'PASS':'UNEXPECTED_RESPONSE';
+  })();
+  const deadline=new Promise(resolve=>{timer=setTimeout(()=>{resolve('TIMEOUT');controller.abort();},timeout);});
+  return await Promise.race([work,deadline]);
+ }catch{return 'BLOCKED_OR_NETWORK_ERROR';}finally{clearTimeout(timer);controller.abort();}
+}
+const fixtureValid=d=>!!d&&typeof d==='object'&&Object.keys(d).sort().join(',')==='availabilityEvaluated,mode,release,result'&&d.release==='205A'&&d.mode==='synthetic'&&d.result==='transport-ready'&&d.availabilityEvaluated===false;
+const discoveryValid=d=>!!d&&d.name==='calendar'&&d.version==='v3'&&d.kind==='discovery#restDescription';
+async function run(){
+ if(running||busy||!sameContext())return;
+ running=true;button.disabled=true;
+ result.textContent='Checking public test endpoints inside Outlook...';
+ const c=context;
+ try{
+  if(!await allowedAccount(c.account)||!sameContext()||context!==c){result.textContent='Context changed. No test run.';return;}
+  const [a,b]=await Promise.all([readPublic(source,fixtureValid),readPublic(discovery,discoveryValid)]);
+  if(!sameContext()||context!==c){result.textContent='Context changed. Test results discarded.';return;}
+  result.textContent='Step 205A | Transport diagnostic\nSame-origin synthetic response: '+a+'\nGoogle public API discovery: '+b+'\nInline results: displayed\nCalendar authentication: NOT TESTED\nLive availability: NOT CHECKED\nNo meeting data sent. No calendar changes. No browser opened.';
+ }catch{result.textContent='Diagnostic could not complete. No live availability result.';}
+ finally{running=false;button.disabled=false;}
+}
+button.addEventListener('click',run);
+})();
+</script>
+</body></html>
