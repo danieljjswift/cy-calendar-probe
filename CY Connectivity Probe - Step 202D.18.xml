@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xsi:type="MailApp">
+  <Id>f20e7ac5-dacf-482d-8a1d-169b22a6d8e4</Id>
+  <Version>1.0.0.0</Version><ProviderName>Concrete Youth</ProviderName><DefaultLocale>en-GB</DefaultLocale>
+  <DisplayName DefaultValue="CY Connectivity Probe"/><Description DefaultValue="Isolated synthetic connectivity test; no appointment access or writes."/>
+  <IconUrl DefaultValue="https://officedev.github.io/Office-Add-in-samples/Samples/outlook-check-item-categories/assets/icon-64.png"/><SupportUrl DefaultValue="https://www.concreteyouth.co.uk"/>
+  <Hosts><Host Name="Mailbox"/></Hosts>
+  <Requirements><Sets><Set Name="Mailbox" MinVersion="1.1"/></Sets></Requirements>
+  <FormSettings>
+    <Form xsi:type="ItemEdit"><DesktopSettings><SourceLocation DefaultValue="https://danieljjswift.github.io/cy-calendar-probe/connectivity-probe.html"/></DesktopSettings></Form>
+  </FormSettings>
+  <Permissions>Restricted</Permissions>
+  <Rule xsi:type="ItemIs" ItemType="Appointment" FormType="Edit"/>
+  <DisableEntityHighlighting>false</DisableEntityHighlighting>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Requirements><bt:Sets DefaultMinVersion="1.3"><bt:Set Name="Mailbox"/></bt:Sets></Requirements>
+    <Hosts><Host xsi:type="MailHost"><DesktopFormFactor>
+      <FunctionFile resid="CY.Taskpane"/>
+      <ExtensionPoint xsi:type="AppointmentOrganizerCommandSurface"><OfficeTab id="TabDefault"><Group id="CY.Connectivity.Group">
+        <Label resid="CY.Group.Label"/>
+        <Control xsi:type="Button" id="CY.Connectivity.Probe"><Label resid="CY.Button.Label"/>
+          <Supertip><Title resid="CY.Button.Label"/><Description resid="CY.Button.Description"/></Supertip>
+          <Icon><bt:Image size="16" resid="CY.Icon16"/><bt:Image size="32" resid="CY.Icon32"/><bt:Image size="80" resid="CY.Icon80"/></Icon>
+          <Action xsi:type="ShowTaskpane"><SourceLocation resid="CY.Taskpane"/></Action>
+        </Control>
+      </Group></OfficeTab></ExtensionPoint>
+    </DesktopFormFactor></Host></Hosts>
+    <Resources>
+      <bt:Images><bt:Image id="CY.Icon16" DefaultValue="https://officedev.github.io/Office-Add-in-samples/Samples/outlook-check-item-categories/assets/icon-16.png"/><bt:Image id="CY.Icon32" DefaultValue="https://officedev.github.io/Office-Add-in-samples/Samples/outlook-check-item-categories/assets/icon-32.png"/><bt:Image id="CY.Icon80" DefaultValue="https://officedev.github.io/Office-Add-in-samples/Samples/outlook-check-item-categories/assets/icon-80.png"/></bt:Images>
+      <bt:Urls><bt:Url id="CY.Taskpane" DefaultValue="https://danieljjswift.github.io/cy-calendar-probe/connectivity-probe.html"/></bt:Urls>
+      <bt:ShortStrings><bt:String id="CY.Group.Label" DefaultValue="Concrete Youth"/><bt:String id="CY.Button.Label" DefaultValue="Connectivity Probe"/></bt:ShortStrings>
+      <bt:LongStrings><bt:String id="CY.Button.Description" DefaultValue="Test access to the isolated synthetic sandbox; does not access calendar item data."/></bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>
