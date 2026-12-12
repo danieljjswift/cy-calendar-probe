@@ -3,20 +3,20 @@
 <style>
 :root{color-scheme:light dark;font:14px/1.5 system-ui,-apple-system,sans-serif;--line:#9998;--muted:#777;--accent:#146e67}*{box-sizing:border-box}body{margin:0;padding:16px;max-width:640px}h1{font-size:21px;line-height:1.2;margin:3px 0 6px}h2{font-size:15px;margin:0 0 8px}p{margin:8px 0}small,.muted{font-size:12px;opacity:.85}.eyebrow{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}section,fieldset{border:1px solid var(--line);border-radius:8px;padding:12px;margin:14px 0;min-width:0}legend{font-weight:600}.choice{display:flex;gap:9px;align-items:flex-start;padding:7px 0}input[type=checkbox]{width:17px;height:17px;flex:none;margin:3px 0 0;accent-color:var(--accent)}button{font:600 14px/1.35 system-ui,sans-serif;width:100%;padding:11px;border:1px solid var(--line);border-radius:7px;cursor:pointer;margin:6px 0;background:transparent;color:inherit}button.primary{background:#172e43;color:#fff}button:disabled{opacity:.45;cursor:default}input[type=url]{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;font:inherit;margin:8px 0}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #2586df;outline-offset:3px}#status{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);padding:10px;border-radius:6px}#slot{font-weight:600;white-space:pre-wrap}summary{cursor:pointer}[hidden]{display:none!important}
 </style></head><body>
-<header><div class="eyebrow">Concrete Youth | Diary tools</div><h1>Check meeting</h1><small>Step 205C.1 &middot; Meeting availability and Google-only pilot</small></header>
+<header><div class="eyebrow">Concrete Youth | Diary tools</div><h1>Check meeting</h1><small>Step 205D.1 &middot; Remembered Outlook access (Google-only pilot)</small></header>
 <p id="status" role="status" aria-live="polite">Connecting to Outlook...</p>
 <section id="workspace" hidden>
 <h2 id="context">Meeting context</h2><p id="contextNote" class="muted"></p>
 <fieldset><legend>Whose availability?</legend><label class="choice"><input type="checkbox" checked disabled>Dan (always included)</label><label class="choice"><input type="checkbox" id="annabelle">Annabelle</label><label class="choice"><input type="checkbox" id="nicola">Nicola</label><label class="choice"><input type="checkbox" id="emma">Emma</label></fieldset>
 <p class="muted">Selection is for diary checks only. It does not invite anyone or allocate the meeting to Teamup.</p>
 <label class="choice"><input type="checkbox" id="scope"><span>I confirm this is a non-confidential Concrete Youth work meeting, in a single timed slot (not all-day or recurring). Its time and the selected colleagues may be passed to my private Calendar Assistant.</span></label>
-<button id="check" class="primary" disabled>Check this meeting's availability</button>
+<section id="device205d"><h2>Check availability here (Google-only)</h2><p class="muted">Dan's Google work diary only. Select Dan alone above and confirm the timed work slot. Teamup, private diary, leave, working hours, travel and self-conflicts are not included.</p><p id="deviceStatus" role="status" aria-live="polite">Checking local signing-key storage...</p><button id="deviceCheck" class="primary" disabled>Check Google diary here — remembered access</button><p id="deviceResult" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere">Not checked.</p><details><summary>Pair or remove Outlook access (one-time setup)</summary><p class="muted">Issue a one-time pairing code on the private backend setup page. It expires after 10 minutes. Paste only that code here. Pairing creates a new signing key and replaces the previous pairing; access lasts up to 90 days. Do not enter your owner setup key or Google credentials here. If pairing fails, the new local key may replace the old one. The temporary-code fallback remains available.</p><label for="deviceCode">One-time pairing code</label><input type="password" id="deviceCode" autocomplete="off" spellcheck="false" maxlength="71" style="width:100%;padding:9px;box-sizing:border-box" placeholder="cy205d_..."><button id="devicePair" disabled>Pair this Outlook profile</button><button id="deviceForget" disabled>Remove local signing key</button><small>For server-side revocation, use Revoke persistent Outlook access on the private setup page. Removal here alone does not revoke server access.</small></details></section><button id="check" disabled>Legacy: check team availability (opens browser)</button>
 <p id="slot" aria-live="polite"></p>
 <p class="muted">Existing meetings or tentative copies may appear as conflicts with themselves. Never treat this check as permission to accept, decline, send, reschedule or book a meeting. Recurring and unsupported items need manual review. Private diary, working hours and travel still need separate checks.</p>
 <button id="open" disabled>Open Calendar Assistant manually</button>
 <p class="muted">Only the selected time slot and colleague flags are passed during a prefilled check. The temporary URL fragment may appear in browser history. No subject, body, location, meeting link, external attendee or appointment ID is transferred. No Outlook, Google or Teamup item is changed.</p>
 <details id="settings"><summary>Private workspace link</summary><label for="url">Owner-only Apps Script web app URL</label><input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec"><button id="save">Remember link on this device</button><button id="forget">Forget saved link</button><small>Use the existing Calendar Assistant link. Never enter passwords, tokens or other credentials.</small></details>
-<section id="pilot205c"><h2>Embedded availability | Google-only pilot</h2><p class="muted">Dan's primary Google work diary only, including 15-minute buffers. Teamup, private iCloud, colleague working hours, leave, travel and self-conflict exclusion are not checked. This is not approval to book. Leave only Dan selected above and confirm the timed work slot.</p><label for="pilotCode">Temporary Outlook access code</label><input type="password" id="pilotCode" autocomplete="off" spellcheck="false" maxlength="71" style="width:100%;padding:9px;box-sizing:border-box" placeholder="cy205c_..."><p class="muted">Issue this code using the private backend setup page. Never enter your owner setup key or Google credentials here. This pilot keeps the code only in this open pane; it expires after 30 minutes or 12 checks.</p><button id="pilotCheck" class="primary" disabled>Check Google diary here (no browser)</button><button id="pilotForget" type="button">Clear pilot code from this pane</button><p id="pilotResult" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere">Not checked.</p></section><details id="probe205Details"><summary>Development test | Step 205A</summary><p class="muted">Public connectivity only. Runs two fixed, credential-free requests: a synthetic GitHub Pages response and Google's public Calendar API specification. No meeting data, account credentials or diary contents are sent. No browser opens. This does not check actual availability.</p><button id="probe205" type="button">Run embedded connectivity test</button><p id="probe205Result" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere">Not yet tested.</p></details>
+<details id="pilot205c"><summary>Temporary access code fallback (Google-only)</summary><p class="muted">Dan's primary Google work diary only, including 15-minute buffers. Teamup, private iCloud, colleague working hours, leave, travel and self-conflict exclusion are not checked. This is not approval to book. Leave only Dan selected above and confirm the timed work slot.</p><label for="pilotCode">Temporary Outlook access code</label><input type="password" id="pilotCode" autocomplete="off" spellcheck="false" maxlength="71" style="width:100%;padding:9px;box-sizing:border-box" placeholder="cy205c_..."><p class="muted">Issue this code using the private backend setup page. Never enter your owner setup key or Google credentials here. This pilot keeps the code only in this open pane; it expires after 30 minutes or 12 checks.</p><button id="pilotCheck" class="primary" disabled>Check Google diary here (no browser)</button><button id="pilotForget" type="button">Clear pilot code from this pane</button><p id="pilotResult" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere">Not checked.</p></details><details id="probe205Details"><summary>Development test | Step 205A</summary><p class="muted">Public connectivity only. Runs two fixed, credential-free requests: a synthetic GitHub Pages response and Google's public Calendar API specification. No meeting data, account credentials or diary contents are sent. No browser opens. This does not check actual availability.</p><button id="probe205" type="button">Run embedded connectivity test</button><p id="probe205Result" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere">Not yet tested.</p></details>
 </section>
 <script>
 'use strict';
@@ -37,7 +37,7 @@ function classify(item){if(!item)return 'UNSUPPORTED';const types=Office.Mailbox
 function autoType(type){return type==='APPOINTMENT'||type==='REQUEST';}
 function sameContext(){try{return !!context&&itemNow()===context.item&&account()===context.account&&classify(itemNow())===context.type;}catch{return false;}}
 function mask(){return PEOPLE.reduce((m,k,i)=>m+($(k).checked?1<<i:0),0);}
-function controls(){const active=sameContext()&&!busy;for(const k of [...PEOPLE,'scope','url','save','forget'])$(k).disabled=!active;$('open').disabled=!active||!validUrl(base)||!browserSupported();$('check').disabled=!active||!autoType(context?.type)||!$('scope').checked||!validUrl(base)||!browserSupported();pilotControls();}
+function controls(){const active=sameContext()&&!busy;for(const k of [...PEOPLE,'scope','url','save','forget'])$(k).disabled=!active;$('open').disabled=!active||!validUrl(base)||!browserSupported();$('check').disabled=!active||!autoType(context?.type)||!$('scope').checked||!validUrl(base)||!browserSupported();pilotControls();deviceControls();}
 function getAsync(obj){return new Promise((resolve,reject)=>{let done=false;const finish=(ok,value)=>{if(done)return;done=true;clearTimeout(timer);ok?resolve(value):reject(new Error('OUTLOOK_READ_FAILED'));};const timer=setTimeout(()=>finish(false),8000);try{obj.getAsync(r=>finish(r?.status===Office.AsyncResultStatus.Succeeded,r?.value));}catch{finish(false);}});}
 // Step 204B: use only the established field reads for automatic handover.
 // isAllDayEvent.getAsync is a preview API, not suitable for production.
@@ -110,12 +110,12 @@ async function init(info){
   need(item===itemNow()&&acct===account(),'CONTEXT_CHANGED');const type=classify(item);need(type!=='UNSUPPORTED','MANUAL_ONLY');context={item,account:acct,type};
   $('context').textContent=({APPOINTMENT:'Outlook appointment or meeting',REQUEST:'Incoming meeting invitation',RESPONSE:'Meeting update, response or cancellation',EMAIL:'Email or imported invitation notice'})[type];
   $('contextNote').textContent=autoType(type)?'Check the exact Outlook time slot without changing or responding to this item.':'Automatic meeting times are not trusted for this message type. Open Calendar Assistant manually, or open the actual appointment in Outlook.';
-  try{base=validUrl(localStorage.getItem(STORAGE_KEY));}catch{base='';}$('url').value=base;$('settings').open=!base;$('workspace').hidden=false;controls();
+  try{base=validUrl(localStorage.getItem(STORAGE_KEY));}catch{base='';}$('url').value=base;$('settings').open=!base;$('workspace').hidden=false;controls();void deviceLoad();
   status(browserSupported()?(base?'Connected. Ready for a read-only meeting check.':'Connected. Configure the existing private workspace link once.'):'External-browser opening is unavailable in this Outlook context. Use your existing Calendar Assistant bookmark.');
  }catch(e){status((messages[e?.message]||'This Outlook context is not supported.')+' No meeting data transferred.');}
 }
 $('scope').addEventListener('change',controls);
-for(const p of PEOPLE)$(p).addEventListener('change',()=>{$('slot').textContent='';$('pilotResult').textContent='Not checked.';$('scope').checked=false;controls();});
+for(const p of PEOPLE)$(p).addEventListener('change',()=>{$('slot').textContent='';$('pilotResult').textContent='Not checked.';$('deviceResult').textContent='Not checked.';$('scope').checked=false;controls();});
 $('save').addEventListener('click',()=>{if(!sameContext()||busy)return;const v=validUrl($('url').value);if(!v){status('Use the exact existing HTTPS script.google.com/macros/s/.../exec link without parameters or fragments. Previous link unchanged.');return;}base=v;$('url').value=v;try{localStorage.setItem(STORAGE_KEY,v);status('Private workspace link remembered locally.');}catch{status('Private workspace link configured for this session only.');}$('settings').open=false;controls();});
 $('forget').addEventListener('click',()=>{if(!sameContext()||busy)return;base='';$('url').value='';try{localStorage.removeItem(STORAGE_KEY);status('Private workspace link forgotten.');}catch{status('Link cleared for this session; persistent storage could not be cleared.');}$('settings').open=true;controls();});
 $('open').addEventListener('click',()=>{if(!sameContext()||busy||!validUrl(base)||!browserSupported())return;$('scope').checked=false;$('slot').textContent='';controls();try{Office.context.ui.openBrowserWindow(base);status('Calendar Assistant opening requested. Enter and verify the meeting details manually. No meeting changed.');}catch{status('Could not open the browser. Use your existing bookmark.');}});
@@ -172,6 +172,126 @@ async function checkPilot(){
 $('pilotCode').addEventListener('input',()=>{pilotCode='';$('pilotResult').textContent='Not checked.';pilotControls();});
 $('pilotForget').addEventListener('click',()=>{if(busy)return;pilotCode='';$('pilotCode').value='';$('pilotResult').textContent='Code cleared from this pane. Revoke it on the backend setup page if required.';pilotControls();});
 $('pilotCheck').addEventListener('click',checkPilot);
+
+// 205D.1: non-extractable P-256 signing key in IndexedDB, not localStorage.
+// The stored key is local web-profile authentication, not hardware attestation.
+const DEVICE_BASE='https://cy-diary-assistant.daniel-e7b.workers.dev';
+const DEVICE_PAIR_PATTERN=/^cy205d_[a-f0-9]{64}$/;
+const DEVICE_DB='cy-diary-device-205d-v1';
+let device=null,deviceStorageReady=false,deviceLoadGeneration=0;
+const deviceB64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const deviceSign=async(key,msg)=>deviceB64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode(msg)));
+function deviceRecordValid(r){return !!r&&typeof r.id==='string'&&/^[A-Za-z0-9_-]{22}$/.test(r.id)&&typeof r.publicKey==='string'&&/^[A-Za-z0-9_-]{87}$/.test(r.publicKey)&&r.key?.type==='private'&&r.key.extractable===false&&r.key.algorithm?.name==='ECDSA'&&r.key.algorithm?.namedCurve==='P-256'&&r.key.usages?.length===1&&r.key.usages[0]==='sign';}
+function deviceIDB(mode,value){
+ return new Promise((resolve,reject)=>{
+  let db,tx,settled=false;
+  const done=(ok,v)=>{if(settled)return;settled=true;clearTimeout(timer);try{db?.close();}catch{}ok?resolve(v):reject(Error('DEVICE_STORAGE'));};
+  const timer=setTimeout(()=>{try{tx?.abort();}catch{}done(false);},8000);
+  try{
+   const open=indexedDB.open(DEVICE_DB,1);
+   open.onupgradeneeded=()=>{if(!open.result.objectStoreNames.contains('keys'))open.result.createObjectStore('keys');};
+   open.onerror=()=>done(false);open.onblocked=()=>done(false);
+   open.onsuccess=()=>{
+    db=open.result;if(settled){db.close();return;}
+    try{
+     tx=db.transaction('keys',mode==='get'?'readonly':'readwrite');
+     const store=tx.objectStore('keys');let result;
+     const op=mode==='get'?store.get('outlook'):mode==='put'?store.put(value,'outlook'):store.delete('outlook');
+     op.onsuccess=()=>{result=op.result;};op.onerror=()=>done(false);
+     tx.oncomplete=()=>done(true,result);tx.onerror=()=>done(false);tx.onabort=()=>done(false);
+    }catch{done(false);}
+   };
+  }catch{done(false);}
+ });
+}
+function deviceControls(){
+ const active=sameContext()&&!busy&&deviceStorageReady;
+ $('deviceCode').disabled=!active;$('devicePair').disabled=!active||!DEVICE_PAIR_PATTERN.test($('deviceCode').value.trim());
+ $('deviceCheck').disabled=!active||!deviceRecordValid(device)||!autoType(context?.type)||!$('scope').checked||mask()!==0;
+ $('deviceForget').disabled=!active||!deviceRecordValid(device);
+}
+async function deviceLoad(){
+ const g=++deviceLoadGeneration,c=context;
+ deviceStorageReady=false;device=null;
+ try{
+  const r=await deviceIDB('get');
+  need(sameContext()&&context===c&&g===deviceLoadGeneration,'CONTEXT_CHANGED');
+  if(r!==undefined){need(deviceRecordValid(r),'DEVICE_STORAGE');await deviceSign(r.key,'CY205D.1|LOCAL-SELF-TEST');}
+  need(sameContext()&&context===c&&g===deviceLoadGeneration,'CONTEXT_CHANGED');
+  device=r||null;deviceStorageReady=true;
+  $('deviceStatus').textContent=device?'Local signing key found. Server authorisation will be verified by the next check.':'No local signing key. Pair once using an owner-issued code.';
+ }catch{$('deviceStatus').textContent='Persistent key storage is unavailable in this Outlook context. Use the temporary-code fallback. No credentials transferred.';}
+ finally{deviceControls();}
+}
+async function deviceFetch(path,auth,body){
+ const url=DEVICE_BASE+path,ctl=new AbortController();let timer;
+ try{
+  const work=(async()=>{
+   const r=await fetch(url,{method:'POST',mode:'cors',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json','Authorization':auth},body:JSON.stringify(body),signal:ctl.signal});
+   need(r.url===url&&!r.redirected&&/^application\/json\b/i.test(r.headers.get('Content-Type')||''),'DEVICE_RESPONSE');
+   const d=await r.json();need(d?.release==='205D.1','DEVICE_RESPONSE');
+   if(!r.ok){const known=['PAIR_EXPIRED_OR_USED','PAIR_NOT_VALID','DEVICE_REVOKED_OR_EXPIRED','SIGNATURE_NOT_VALID','DEVICE_REPLAY_RATE_OR_REVOKED','SLOT_OR_CLOCK_NOT_SUPPORTED'];throw Error(known.includes(d.error)?d.error:'DEVICE_UNVERIFIED');}
+   return d;
+  })();
+  return await Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>{ctl.abort();reject(Error('DEVICE_TIMEOUT'));},30000);})]);
+ }finally{clearTimeout(timer);ctl.abort();}
+}
+const deviceMessages={DEVICE_STORAGE:'Outlook could not securely retain the local signing key.',PAIR_EXPIRED_OR_USED:'Pairing code expired or already used. Issue a fresh code if needed.',PAIR_NOT_VALID:'Pairing proof was rejected.',DEVICE_REVOKED_OR_EXPIRED:'Device access revoked or expired. Pair again only if intended.',SIGNATURE_NOT_VALID:'Device signature was rejected. No availability verified.',DEVICE_REPLAY_RATE_OR_REVOKED:'Request was already used, rate-limited, or revoked. No automatic retry.',SLOT_OR_CLOCK_NOT_SUPPORTED:'Slot or device clock is outside supported limits.',DEVICE_TIMEOUT:'Request timed out; server outcome may be uncertain.',DEVICE_RESPONSE:'Unexpected backend response.',DEVICE_UNVERIFIED:'Backend could not verify the request.'};
+function deviceError(e){return messages[e?.message]||deviceMessages[e?.message]||'Could not complete safely.';}
+async function devicePair(){
+ if(!sameContext()||busy||!deviceStorageReady)return;
+ const code=$('deviceCode').value.trim();if(!DEVICE_PAIR_PATTERN.test(code))return;
+ const c=context;busy=true;$('deviceCode').value='';$('deviceResult').textContent='Not checked.';controls();$('deviceStatus').textContent='Preparing and verifying a new local signing key...';
+ let sent=false;
+ try{
+  need(await allowedAccount(c.account)&&sameContext()&&context===c,'ACCOUNT_REQUIRED');
+  const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+  const record={id:deviceB64(crypto.getRandomValues(new Uint8Array(16))),publicKey:deviceB64(await crypto.subtle.exportKey('raw',pair.publicKey)),key:pair.privateKey};
+  need(deviceRecordValid(record),'DEVICE_STORAGE');
+  need(sameContext()&&context===c,'CONTEXT_CHANGED');
+  // Persist and read back before contacting the backend. Do not retain the pairing code.
+  await deviceIDB('put',record);device=null;
+  const read=await deviceIDB('get');need(deviceRecordValid(read)&&read.id===record.id&&read.publicKey===record.publicKey,'DEVICE_STORAGE');
+  const signature=await deviceSign(read.key,['CY205D.1','PAIR',read.id,read.publicKey,code].join('|'));
+  need(await allowedAccount(c.account)&&sameContext()&&context===c,'CONTEXT_CHANGED');
+  device=read;sent=true;
+  const d=await deviceFetch('/device/pair','Bearer '+code,{id:read.id,publicKey:read.publicKey,signature});
+  need(Object.keys(d).sort().join(',')==='expires,id,paired,release,scope'&&d.paired===true&&d.id===read.id&&d.scope==='GOOGLE_PRIMARY_ONLY'&&Number.isSafeInteger(d.expires)&&d.expires>Date.now()&&d.expires<Date.now()+91*86400000,'DEVICE_RESPONSE');
+  need(sameContext()&&context===c,'CONTEXT_CHANGED');
+  $('deviceStatus').textContent='Paired for Google-only availability until '+new Date(d.expires).toLocaleDateString('en-GB',{timeZone:'Europe/London'})+'. Close and reopen the pane to test persistence. No browser opened.';
+ }catch(e){$('deviceStatus').textContent=deviceError(e)+(sent?' A local key may remain; verify with a signed check or revoke and pair again.':' No pairing request sent.')+' No meeting changed.';}
+ finally{busy=false;controls();}
+}
+async function deviceCheck(){
+ if(!sameContext()||busy||!deviceStorageReady||!deviceRecordValid(device)||!autoType(context?.type)||!$('scope').checked||mask()!==0)return;
+ const c=context,record=device;busy=true;controls();$('deviceResult').textContent='Checking the confirmed Google work slot here...';
+ try{
+  need(await allowedAccount(c.account)&&sameContext()&&context===c,'ACCOUNT_REQUIRED');
+  const a=await snapshot(c.item,c.type);payload(a.s,a.e,0,Date.now());const b=await snapshot(c.item,c.type);
+  need(a.s===b.s&&a.e===b.e,'TIME_CHANGED');need(sameContext()&&context===c&&mask()===0&&$('scope').checked&&record===device,'CONTEXT_CHANGED');
+  const p=payload(b.s,b.e,0,Date.now()).parsed,stamp=Date.now();
+  const signature=await deviceSign(record.key,['CY205D.1','CHECK',record.id,stamp,b.s,b.e].join('|'));
+  need(sameContext()&&context===c&&mask()===0&&$('scope').checked&&record===device,'CONTEXT_CHANGED');
+  const d=await deviceFetch('/device/availability','CY-Device '+record.id,{start:b.s,end:b.e,stamp,signature});
+  need(d.release==='205D.1'&&pilotValid({...d,release:'205C.1'},b.s,b.e,Date.now()),'DEVICE_RESPONSE');
+  need(sameContext()&&context===c&&mask()===0&&$('scope').checked&&record===device,'CONTEXT_CHANGED');
+  const after=await snapshot(c.item,c.type);need(after.s===b.s&&after.e===b.e&&sameContext()&&context===c&&mask()===0&&$('scope').checked,'TIME_CHANGED');
+  $('deviceResult').textContent='Step 205D.1 | Signed live Google diary check\n'+p.date+' | '+p.startTime+' - '+p.endTime+' (UK time)\nDan: '+(d.outcome==='RECORDED_BUSY'?'Recorded busy period':'No recorded busy period in the Google work diary')+'\n15-minute buffers checked. Teamup, private diary, leave, working hours, travel and self-conflict exclusion NOT checked. Not permission to book.\nChecked: '+new Date(d.checkedAt).toLocaleString('en-GB',{timeZone:'Europe/London'})+' (UK time). No calendar changes. No browser opened.';
+  $('deviceStatus').textContent='Local signing key and server access verified.';
+ }catch(e){$('deviceResult').textContent=deviceError(e)+' No verified availability result. No meeting changed. No browser opened by this check.';}
+ finally{$('scope').checked=false;busy=false;controls();}
+}
+async function deviceForget(){
+ if(!sameContext()||busy||!deviceStorageReady)return;
+ busy=true;controls();
+ try{await deviceIDB('delete');need((await deviceIDB('get'))===undefined,'DEVICE_STORAGE');device=null;$('deviceStatus').textContent='Local signing key removed. Revoke server access separately on the private setup page.';$('deviceResult').textContent='Not checked.';}
+ catch{$('deviceStatus').textContent='Local key removal could not be verified. Revoke access on the backend setup page.';}
+ finally{busy=false;controls();}
+}
+$('deviceCode').addEventListener('input',deviceControls);
+$('devicePair').addEventListener('click',devicePair);
+$('deviceCheck').addEventListener('click',deviceCheck);
+$('deviceForget').addEventListener('click',deviceForget);
 
 if(typeof Office!=='undefined'&&typeof Office.onReady==='function')Office.onReady(init);else status('Office.js unavailable. No mailbox connected.');
 </script>
