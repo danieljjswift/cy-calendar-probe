@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:light dark;font:14px/1.5 system-ui,-apple-system,sans-serif;--line:#9998;--muted:#777;--accent:#146e67}*{box-sizing:border-box}body{margin:0;padding:16px;max-width:640px}h1{font-size:21px;line-height:1.2;margin:3px 0 6px}h2{font-size:15px;margin:0 0 8px}p{margin:8px 0}small,.muted{font-size:12px;opacity:.85}.eyebrow{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}section,fieldset{border:1px solid var(--line);border-radius:8px;padding:12px;margin:14px 0;min-width:0}legend{font-weight:600}.choice{display:flex;gap:9px;align-items:flex-start;padding:7px 0}input[type=checkbox]{width:17px;height:17px;flex:none;margin:3px 0 0;accent-color:var(--accent)}button{font:600 14px/1.35 system-ui,sans-serif;width:100%;padding:11px;border:1px solid var(--line);border-radius:7px;cursor:pointer;margin:6px 0;background:transparent;color:inherit}button.primary{background:#172e43;color:#fff}button:disabled{opacity:.45;cursor:default}input[type=url]{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;font:inherit;margin:8px 0}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #2586df;outline-offset:3px}#status{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);padding:10px;border-radius:6px}#slot{font-weight:600;white-space:pre-wrap}summary{cursor:pointer}[hidden]{display:none!important}
 </style></head><body>
-<header><div class="eyebrow">Concrete Youth | Diary tools</div><h1>Check meeting</h1><small>Step 205A &middot; Meeting availability and embedded connectivity</small></header>
+<header><div class="eyebrow">Concrete Youth | Diary tools</div><h1>Check meeting</h1><small>Step 205C.1 &middot; Meeting availability and Google-only pilot</small></header>
 <p id="status" role="status" aria-live="polite">Connecting to Outlook...</p>
 <section id="workspace" hidden>
 <h2 id="context">Meeting context</h2><p id="contextNote" class="muted"></p>
@@ -16,7 +16,7 @@
 <button id="open" disabled>Open Calendar Assistant manually</button>
 <p class="muted">Only the selected time slot and colleague flags are passed during a prefilled check. The temporary URL fragment may appear in browser history. No subject, body, location, meeting link, external attendee or appointment ID is transferred. No Outlook, Google or Teamup item is changed.</p>
 <details id="settings"><summary>Private workspace link</summary><label for="url">Owner-only Apps Script web app URL</label><input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec"><button id="save">Remember link on this device</button><button id="forget">Forget saved link</button><small>Use the existing Calendar Assistant link. Never enter passwords, tokens or other credentials.</small></details>
-<details id="probe205Details"><summary>Development test | Step 205A</summary><p class="muted">Public connectivity only. Runs two fixed, credential-free requests: a synthetic GitHub Pages response and Google's public Calendar API specification. No meeting data, account credentials or diary contents are sent. No browser opens. This does not check actual availability.</p><button id="probe205" type="button">Run embedded connectivity test</button><p id="probe205Result" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere">Not yet tested.</p></details>
+<section id="pilot205c"><h2>Embedded availability | Google-only pilot</h2><p class="muted">Dan's primary Google work diary only, including 15-minute buffers. Teamup, private iCloud, colleague working hours, leave, travel and self-conflict exclusion are not checked. This is not approval to book. Leave only Dan selected above and confirm the timed work slot.</p><label for="pilotCode">Temporary Outlook access code</label><input type="password" id="pilotCode" autocomplete="off" spellcheck="false" maxlength="71" style="width:100%;padding:9px;box-sizing:border-box" placeholder="cy205c_..."><p class="muted">Issue this code using the private backend setup page. Never enter your owner setup key or Google credentials here. This pilot keeps the code only in this open pane; it expires after 30 minutes or 12 checks.</p><button id="pilotCheck" class="primary" disabled>Check Google diary here (no browser)</button><button id="pilotForget" type="button">Clear pilot code from this pane</button><p id="pilotResult" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere">Not checked.</p></section><details id="probe205Details"><summary>Development test | Step 205A</summary><p class="muted">Public connectivity only. Runs two fixed, credential-free requests: a synthetic GitHub Pages response and Google's public Calendar API specification. No meeting data, account credentials or diary contents are sent. No browser opens. This does not check actual availability.</p><button id="probe205" type="button">Run embedded connectivity test</button><p id="probe205Result" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere">Not yet tested.</p></details>
 </section>
 <script>
 'use strict';
@@ -37,7 +37,7 @@ function classify(item){if(!item)return 'UNSUPPORTED';const types=Office.Mailbox
 function autoType(type){return type==='APPOINTMENT'||type==='REQUEST';}
 function sameContext(){try{return !!context&&itemNow()===context.item&&account()===context.account&&classify(itemNow())===context.type;}catch{return false;}}
 function mask(){return PEOPLE.reduce((m,k,i)=>m+($(k).checked?1<<i:0),0);}
-function controls(){const active=sameContext()&&!busy;for(const k of [...PEOPLE,'scope','url','save','forget'])$(k).disabled=!active;$('open').disabled=!active||!validUrl(base)||!browserSupported();$('check').disabled=!active||!autoType(context?.type)||!$('scope').checked||!validUrl(base)||!browserSupported();}
+function controls(){const active=sameContext()&&!busy;for(const k of [...PEOPLE,'scope','url','save','forget'])$(k).disabled=!active;$('open').disabled=!active||!validUrl(base)||!browserSupported();$('check').disabled=!active||!autoType(context?.type)||!$('scope').checked||!validUrl(base)||!browserSupported();pilotControls();}
 function getAsync(obj){return new Promise((resolve,reject)=>{let done=false;const finish=(ok,value)=>{if(done)return;done=true;clearTimeout(timer);ok?resolve(value):reject(new Error('OUTLOOK_READ_FAILED'));};const timer=setTimeout(()=>finish(false),8000);try{obj.getAsync(r=>finish(r?.status===Office.AsyncResultStatus.Succeeded,r?.value));}catch{finish(false);}});}
 // Step 204B: use only the established field reads for automatic handover.
 // isAllDayEvent.getAsync is a preview API, not suitable for production.
@@ -115,11 +115,64 @@ async function init(info){
  }catch(e){status((messages[e?.message]||'This Outlook context is not supported.')+' No meeting data transferred.');}
 }
 $('scope').addEventListener('change',controls);
-for(const p of PEOPLE)$(p).addEventListener('change',()=>{$('slot').textContent='';$('scope').checked=false;controls();});
+for(const p of PEOPLE)$(p).addEventListener('change',()=>{$('slot').textContent='';$('pilotResult').textContent='Not checked.';$('scope').checked=false;controls();});
 $('save').addEventListener('click',()=>{if(!sameContext()||busy)return;const v=validUrl($('url').value);if(!v){status('Use the exact existing HTTPS script.google.com/macros/s/.../exec link without parameters or fragments. Previous link unchanged.');return;}base=v;$('url').value=v;try{localStorage.setItem(STORAGE_KEY,v);status('Private workspace link remembered locally.');}catch{status('Private workspace link configured for this session only.');}$('settings').open=false;controls();});
 $('forget').addEventListener('click',()=>{if(!sameContext()||busy)return;base='';$('url').value='';try{localStorage.removeItem(STORAGE_KEY);status('Private workspace link forgotten.');}catch{status('Link cleared for this session; persistent storage could not be cleared.');}$('settings').open=true;controls();});
 $('open').addEventListener('click',()=>{if(!sameContext()||busy||!validUrl(base)||!browserSupported())return;$('scope').checked=false;$('slot').textContent='';controls();try{Office.context.ui.openBrowserWindow(base);status('Calendar Assistant opening requested. Enter and verify the meeting details manually. No meeting changed.');}catch{status('Could not open the browser. Use your existing bookmark.');}});
 $('check').addEventListener('click',checkMeeting);
+
+// Separate pilot; existing browser handover remains intact.
+const PILOT_URL='https://cy-diary-assistant.daniel-e7b.workers.dev/pilot/availability';
+const PILOT_PATTERN=/^cy205c_[a-f0-9]{64}$/;
+let pilotCode='';
+function pilotControls(){
+ const active=sameContext()&&!busy;
+ $('pilotCode').disabled=!active;$('pilotForget').disabled=busy;
+ $('pilotCheck').disabled=!active||!autoType(context?.type)||!$('scope').checked||mask()!==0||!PILOT_PATTERN.test($('pilotCode').value.trim()||pilotCode);
+}
+function pilotValid(d,s,e,now){
+ return !!d&&Object.keys(d).sort().join(',')==='bufferMinutes,checkedAt,end,outcome,release,scope,start'&&d.release==='205C.1'&&d.scope==='GOOGLE_PRIMARY_ONLY'&&d.start===s&&d.end===e&&d.bufferMinutes===15&&['RECORDED_BUSY','NO_RECORDED_BUSY'].includes(d.outcome)&&Number.isSafeInteger(d.checkedAt)&&Math.abs(now-d.checkedAt)<=120000;
+}
+async function pilotFetch(code,s,e){
+ const ctl=new AbortController();let timer;
+ try{
+   const work=(async()=>{
+    const r=await fetch(PILOT_URL,{method:'POST',mode:'cors',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code},body:JSON.stringify({start:s,end:e}),signal:ctl.signal});
+    if(r.url!==PILOT_URL||r.redirected||!/^application\/json\b/i.test(r.headers.get('Content-Type')||''))throw Error('PILOT_RESPONSE');
+    const d=await r.json();
+    if(!r.ok){if(r.status===401)throw Error('PILOT_CODE');throw Error('PILOT_UNVERIFIED');}
+    need(pilotValid(d,s,e,Date.now()),'PILOT_RESPONSE');return d;
+   })();
+   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{ctl.abort();reject(Error('PILOT_TIMEOUT'));},30000);});
+   return await Promise.race([work,deadline]);
+ }finally{clearTimeout(timer);ctl.abort();}
+}
+async function checkPilot(){
+ if(!sameContext()||busy||!autoType(context?.type)||!$('scope').checked||mask()!==0)return;
+ const candidate=$('pilotCode').value.trim()||pilotCode;
+ if(!PILOT_PATTERN.test(candidate))return;
+ pilotCode=candidate;$('pilotCode').value='';
+ const c=context;busy=true;controls();$('pilotResult').textContent='Reading the confirmed slot and checking Google inside Outlook...';
+ try{
+  need(await allowedAccount(c.account)&&sameContext()&&context===c,'ACCOUNT_REQUIRED');
+  const a=await snapshot(c.item,c.type);payload(a.s,a.e,0,Date.now());
+  const b=await snapshot(c.item,c.type);
+  need(a.s===b.s&&a.e===b.e,'TIME_CHANGED');need(sameContext()&&context===c&&mask()===0&&$('scope').checked,'CONTEXT_CHANGED');
+  const p=payload(b.s,b.e,0,Date.now()).parsed;
+  const result=await pilotFetch(pilotCode,b.s,b.e);
+  need(sameContext()&&context===c&&mask()===0&&$('scope').checked,'CONTEXT_CHANGED');
+  const after=await snapshot(c.item,c.type);need(after.s===b.s&&after.e===b.e&&sameContext()&&context===c,'TIME_CHANGED');
+  $('pilotResult').textContent='Step 205C.1 | Live Google diary check\n'+p.date+' | '+p.startTime+' - '+p.endTime+' (UK time)\nDan: '+(result.outcome==='RECORDED_BUSY'?'Recorded busy period':'No recorded busy period in the Google work diary')+'\n15-minute buffers checked. Teamup, private diary, leave, working hours, travel and self-conflict exclusion NOT checked. Not permission to book.\nChecked: '+new Date(result.checkedAt).toLocaleString('en-GB',{timeZone:'Europe/London'})+' (UK time). No calendar changes. No browser opened.';
+ }catch(e){
+  const msg={PILOT_CODE:'Temporary code expired, revoked or exhausted. Issue a new code.',PILOT_UNVERIFIED:'Backend could not verify availability.',PILOT_RESPONSE:'Unexpected backend response; no availability result.',PILOT_TIMEOUT:'Backend request timed out; no availability result.'};
+  if(e?.message==='PILOT_CODE')pilotCode='';
+  $('pilotResult').textContent=(messages[e?.message]||msg[e?.message]||'Embedded check could not complete safely.')+' No verified availability result. No meeting changed. No browser opened by this check.';
+ }finally{$('scope').checked=false;busy=false;controls();}
+}
+$('pilotCode').addEventListener('input',()=>{pilotCode='';$('pilotResult').textContent='Not checked.';pilotControls();});
+$('pilotForget').addEventListener('click',()=>{if(busy)return;pilotCode='';$('pilotCode').value='';$('pilotResult').textContent='Code cleared from this pane. Revoke it on the backend setup page if required.';pilotControls();});
+$('pilotCheck').addEventListener('click',checkPilot);
+
 if(typeof Office!=='undefined'&&typeof Office.onReady==='function')Office.onReady(init);else status('Office.js unavailable. No mailbox connected.');
 </script>
 <script>
